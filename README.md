@@ -1,7 +1,7 @@
-RARS-VECT 1.0 -- RISC-V Assembler and Runtime Simulator (RVV 1.0)
+RARS-VECT 1.1 -- RISC-V Assembler and Runtime Simulator (RVV 1.0)
 ---------------------------------------------------------------
 
-**RARS-VECT 1.0** is a fork of **RARS 1.6** extended with support for the **RISC-V Vector Extension (RVV 1.0, `Zve32x`/`Zve32f`)** on RV32, along with GUI, debugging, and tracing enhancements. Built with Gemini 4.
+**RARS-VECT 1.1** is a fork of **RARS 1.6** extended with support for the **RISC-V Vector Extension (RVV 1.0, `Zve32x`/`Zve32f`)** on RV32, along with GUI, debugging, and tracing enhancements. Built with Gemini 4.
 
 ## Features
 
@@ -23,7 +23,7 @@ RARS-VECT 1.0 -- RISC-V Assembler and Runtime Simulator (RVV 1.0)
 
 ## Download & Build
 
-RARS-VECT 1.0 is distributed as an executable JAR (`rars-vect.jar`) and requires Java 11 or newer.
+RARS-VECT 1.1 is distributed as an executable JAR (`rars-vect.jar`) and requires Java 11 or newer.
 
   - **Releases**: [https://github.com/joaocf/rars-vect/releases](https://github.com/joaocf/rars-vect/releases)
   - **Run GUI**: `java -jar rars-vect.jar`
@@ -40,8 +40,8 @@ cd rars-vect
 
 ## Copyright & License
 
-RARS-VECT 1.0 is a fork of RARS 1.6, distributed under the MIT License ([License.txt](License.txt)).
+RARS-VECT 1.1 is a fork of RARS 1.6, distributed under the MIT License ([License.txt](License.txt)).
 
-  - **RARS-VECT 1.0**: Copyright (c) 2026 joaocf
+  - **RARS-VECT 1.1**: Copyright (c) 2026 joaocf
   - **Original RARS 1.6**: Copyright (c) 2017-2023 Benjamin Landers
   - **Original MARS**: Copyright (c) 2003-2013 Pete Sanderson and Kenneth Vollmar

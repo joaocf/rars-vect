@@ -1,6 +1,6 @@
 % RARS-VECT User Guide
 % RV32IMFN + RISC-V Vector Extension (RVV 1.0, Zve32x/Zve32f)
-% Version 1.0-rvv
+% Version 1.1
 
 # 1. Introduction
 

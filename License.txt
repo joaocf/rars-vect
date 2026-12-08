@@ -1,4 +1,4 @@
-RARS-VECT 1.0 (fork of RARS 1.6)
+RARS-VECT 1.1 (fork of RARS 1.6)
 Copyright (c) 2026, joaocf
 
 Original RARS/MARS copyright holders:

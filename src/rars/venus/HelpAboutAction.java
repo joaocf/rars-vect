@@ -47,7 +47,7 @@ public class HelpAboutAction extends GuiAction {
     public void actionPerformed(ActionEvent e) {
         JOptionPane.showMessageDialog(mainUI,
                 "RARS-VECT " + Globals.version + "\n" +
-                        "RARS-VECT 1.0 is a fork of RARS 1.6 extended for the RISC-V Vector Extension\n" +
+                        "RARS-VECT 1.1 is a fork of RARS 1.6 extended for the RISC-V Vector Extension\n" +
                         "(RVV 1.0, Zve32x/Zve32f), built with Gemini 4.\n\n" +
                         "Copyright (c) 2026 joaocf (RARS-VECT)\n" +
                         "Original RARS/MARS copyright holders:\n" +
