@@ -165,8 +165,10 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
         // Allow row selection for copying assembled code
         table.setRowSelectionAllowed(true);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        installCopySupport(table);
+        rars.venus.util.TableCopyHelper.install(table, BREAK_COLUMN);
 
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.getTableHeader().setResizingAllowed(true);
         table.getColumnModel().getColumn(BREAK_COLUMN).setPreferredWidth(40);
         table.getColumnModel().getColumn(ADDRESS_COLUMN).setPreferredWidth(80);
         table.getColumnModel().getColumn(CODE_COLUMN).setPreferredWidth(80);
@@ -869,49 +871,6 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
             }
             return cell;
         }
-    }
-
-    private void installCopySupport(JTable tbl) {
-        KeyStroke copyKey = KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
-        tbl.getInputMap(JComponent.WHEN_FOCUSED).put(copyKey, "copySelectedRows");
-        tbl.getActionMap().put("copySelectedRows", new AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                copyRowsToClipboard(tbl, false);
-            }
-        });
-        JPopupMenu popup = new JPopupMenu();
-        JMenuItem copySel = new JMenuItem("Copy Selected");
-        copySel.addActionListener(e -> copyRowsToClipboard(tbl, false));
-        JMenuItem copyAll = new JMenuItem("Copy All");
-        copyAll.addActionListener(e -> copyRowsToClipboard(tbl, true));
-        popup.add(copySel);
-        popup.add(copyAll);
-        tbl.setComponentPopupMenu(popup);
-    }
-
-    private void copyRowsToClipboard(JTable tbl, boolean allRows) {
-        int[] rows;
-        if (allRows || tbl.getSelectedRowCount() == 0) {
-            rows = new int[tbl.getRowCount()];
-            for (int i = 0; i < rows.length; i++) rows[i] = i;
-        } else {
-            rows = tbl.getSelectedRows();
-        }
-        StringBuilder sb = new StringBuilder();
-        for (int r : rows) {
-            boolean first = true;
-            for (int c = 0; c < tbl.getColumnCount(); c++) {
-                if (tbl.convertColumnIndexToModel(c) == BREAK_COLUMN) continue;
-                if (!first) sb.append('\t');
-                Object val = tbl.getValueAt(r, c);
-                sb.append(val == null ? "" : val.toString());
-                first = false;
-            }
-            sb.append('\n');
-        }
-        java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(sb.toString());
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
     }
       
    

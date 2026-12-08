@@ -433,7 +433,10 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
         updateRowHeight();
         // Do not allow user to re-order columns; column order corresponds to MIPS memory order
         dataTable.getTableHeader().setReorderingAllowed(false);
+        dataTable.getTableHeader().setResizingAllowed(true);
+        dataTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         dataTable.setRowSelectionAllowed(false);
+        rars.venus.util.TableCopyHelper.install(dataTable, -1);
         // Addresses are column 0, render right-justified in mono font
         MonoRightCellRenderer monoRightCellRenderer = new MonoRightCellRenderer();
         dataTable.getColumnModel().getColumn(ADDRESS_COLUMN).setPreferredWidth(60);

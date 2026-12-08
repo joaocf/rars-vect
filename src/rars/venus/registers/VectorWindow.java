@@ -60,11 +60,16 @@ public class VectorWindow extends JPanel implements Observer {
         tableModel = new VectorTableModel();
         table = new JTable(tableModel);
         table.getColumnModel().getColumn(NAME_COL).setPreferredWidth(45);
-        table.getColumnModel().getColumn(NAME_COL).setMaxWidth(55);
         table.getColumnModel().getColumn(VALUE_COL).setPreferredWidth(260);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.getTableHeader().setResizingAllowed(true);
+        table.getColumnModel().getColumn(NAME_COL).setResizable(true);
+        table.getColumnModel().getColumn(VALUE_COL).setResizable(true);
         table.getColumnModel().getColumn(NAME_COL).setCellRenderer(new VectorCellRenderer(SwingConstants.LEFT));
         table.getColumnModel().getColumn(VALUE_COL).setCellRenderer(new VectorCellRenderer(SwingConstants.LEFT));
-        table.setRowSelectionAllowed(false);
+        table.setRowSelectionAllowed(true);
+        table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        rars.venus.util.TableCopyHelper.install(table, -1);
 
         add(new JScrollPane(table, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED),
                 BorderLayout.CENTER);
