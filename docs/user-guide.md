@@ -20,7 +20,7 @@
 # 2. Getting Started
 
 ## Prerequisites
-- Java Runtime Environment (JRE) or JDK **8 or newer** (tested with OpenJDK 21).
+- Java Runtime Environment (JRE) or JDK **11 or newer** (tested with OpenJDK 21).
 
 ## Running the Prebuilt JAR
 - **GUI mode**:

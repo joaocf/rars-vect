@@ -98,7 +98,9 @@ public class MainPane extends JTabbedPane {
                         Component c = tabbedPane.getComponentAt(index);
                         ExecutePane executePane = Globals.getGui().getMainPane().getExecutePane();
                         if (c == executePane) {
-                            executePane.setWindowBounds();
+                            if (!executePane.hasCustomBoundsRestored()) {
+                                executePane.setWindowBounds();
+                            }
                             Globals.getGui().getMainPane().removeChangeListener(this);
                         }
                     }

@@ -8,6 +8,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.function.BiConsumer;
 
 /**
  * Enables row/column selection, Ctrl/Cmd+C, and right-click Copy Column / Copy Selected / Copy All on JTables.
@@ -17,10 +18,15 @@ public final class TableCopyHelper {
     }
 
     public static void install(JTable table, int skipModelColumn) {
-        install(table, skipModelColumn, true);
+        install(table, skipModelColumn, true, null);
     }
 
     public static void install(JTable table, int skipModelColumn, boolean headerClickSelectsColumn) {
+        install(table, skipModelColumn, headerClickSelectsColumn, null);
+    }
+
+    public static void install(JTable table, int skipModelColumn, boolean headerClickSelectsColumn,
+                               BiConsumer<JPopupMenu, Point> popupCustomizer) {
         table.setRowSelectionAllowed(true);
         table.setColumnSelectionAllowed(true);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
@@ -35,25 +41,29 @@ public final class TableCopyHelper {
         });
 
         final int[] lastClickedCol = {0};
-        JPopupMenu popup = new JPopupMenu();
-        JMenuItem copyColItem = new JMenuItem("Copy Column");
-        copyColItem.addActionListener(e -> copyColumn(table, lastClickedCol[0]));
-        JMenuItem copySelItem = new JMenuItem("Copy Selected");
-        copySelItem.addActionListener(e -> copySelection(table, skipModelColumn));
-        JMenuItem copyAllItem = new JMenuItem("Copy All");
-        copyAllItem.addActionListener(e -> copyAll(table, skipModelColumn));
-        popup.add(copyColItem);
-        popup.addSeparator();
-        popup.add(copySelItem);
-        popup.add(copyAllItem);
 
         MouseAdapter popupTrigger = new MouseAdapter() {
             private void maybeShow(MouseEvent e) {
                 if (e.isPopupTrigger()) {
+                    JPopupMenu popup = new JPopupMenu();
                     int col = table.columnAtPoint(e.getPoint());
+                    String copyColLabel = "Copy Column";
                     if (col >= 0 && col < table.getColumnCount()) {
                         lastClickedCol[0] = col;
-                        copyColItem.setText("Copy Column (" + table.getColumnName(col) + ")");
+                        copyColLabel = "Copy Column (" + table.getColumnName(col) + ")";
+                    }
+                    JMenuItem copyColItem = new JMenuItem(copyColLabel);
+                    copyColItem.addActionListener(ev -> copyColumn(table, lastClickedCol[0]));
+                    JMenuItem copySelItem = new JMenuItem("Copy Selected");
+                    copySelItem.addActionListener(ev -> copySelection(table, skipModelColumn));
+                    JMenuItem copyAllItem = new JMenuItem("Copy All");
+                    copyAllItem.addActionListener(ev -> copyAll(table, skipModelColumn));
+                    popup.add(copyColItem);
+                    popup.addSeparator();
+                    popup.add(copySelItem);
+                    popup.add(copyAllItem);
+                    if (popupCustomizer != null && e.getComponent() == table) {
+                        popupCustomizer.accept(popup, e.getPoint());
                     }
                     popup.show(e.getComponent(), e.getX(), e.getY());
                 }

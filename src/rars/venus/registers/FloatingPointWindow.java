@@ -3,6 +3,7 @@ package rars.venus.registers;
 import rars.riscv.hardware.FloatingPointRegisterFile;
 import rars.riscv.hardware.Register;
 import rars.venus.NumberDisplayBaseChooser;
+import rars.venus.util.ValueFormat;
 
 public class FloatingPointWindow extends RegisterBlockWindow {
     /*
@@ -54,6 +55,21 @@ public class FloatingPointWindow extends RegisterBlockWindow {
         } else {
             return NumberDisplayBaseChooser.formatDoubleNumber(val, base);
         }
+    }
+
+    @Override
+    protected ValueFormat[] getAvailableWindowFormats() {
+        return ValueFormat.windowFormatsWithFloat();
+    }
+
+    @Override
+    protected ValueFormat[] getAvailableOverrideFormats() {
+        return ValueFormat.overrideFormatsWithFloat();
+    }
+
+    @Override
+    protected String formatRegisterValue(Register reg, ValueFormat fmt, int globalBase) {
+        return ValueFormat.formatFloatRegister(reg.getValue(), fmt, globalBase);
     }
 
     protected void beginObserving() {

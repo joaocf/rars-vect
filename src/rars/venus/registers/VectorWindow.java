@@ -10,11 +10,15 @@ import rars.simulator.Simulator;
 import rars.simulator.SimulatorNotice;
 import rars.venus.MonoRightCellRenderer;
 import rars.venus.NumberDisplayBaseChooser;
+import rars.venus.util.TableCopyHelper;
+import rars.venus.util.ValueFormat;
 
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.*;
+import java.util.HashMap;
+import java.util.Map;
 import rars.util.Observable;
 import rars.util.Observer;
 
@@ -28,7 +32,8 @@ public class VectorWindow extends JPanel implements Observer {
     private final JTable table;
     private final VectorTableModel tableModel;
     private final JComboBox<String> sewSelector;
-    private final JComboBox<String> formatSelector;
+    private final JComboBox<ValueFormat> formatSelector;
+    private final Map<Integer, ValueFormat> rowOverrides = new HashMap<>();
 
     private boolean highlighting = false;
     private int highlightRow = -1;
@@ -47,8 +52,8 @@ public class VectorWindow extends JPanel implements Observer {
         sewSelector.setToolTipText("Element width for displaying vector registers");
         sewSelector.addActionListener(e -> updateRegisters());
 
-        formatSelector = new JComboBox<>(new String[]{"Hex", "Signed", "Unsigned", "Float"});
-        formatSelector.setToolTipText("Display format for vector elements");
+        formatSelector = new JComboBox<>(ValueFormat.overrideFormatsWithFloat());
+        formatSelector.setToolTipText("Display format for vector elements (right-click a row to override individual registers)");
         formatSelector.addActionListener(e -> updateRegisters());
 
         controls.add(new JLabel("SEW:"));
@@ -69,7 +74,30 @@ public class VectorWindow extends JPanel implements Observer {
         table.getColumnModel().getColumn(VALUE_COL).setCellRenderer(new VectorCellRenderer(SwingConstants.LEFT));
         table.setRowSelectionAllowed(true);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        rars.venus.util.TableCopyHelper.install(table, -1);
+        TableCopyHelper.install(table, -1, true, (popup, point) -> {
+            int viewRow = table.rowAtPoint(point);
+            if (viewRow >= 0 && viewRow < table.getRowCount()) {
+                int modelRow = table.convertRowIndexToModel(viewRow);
+                ValueFormat.addFormatMenuItems(
+                        popup,
+                        rowOverrides.get(modelRow),
+                        ValueFormat.overrideFormatsWithFloat(),
+                        fmt -> {
+                            if (fmt == null) {
+                                rowOverrides.remove(modelRow);
+                            } else {
+                                rowOverrides.put(modelRow, fmt);
+                            }
+                            updateRegisterCell(modelRow);
+                        },
+                        !rowOverrides.isEmpty(),
+                        () -> {
+                            rowOverrides.clear();
+                            updateRegisters();
+                        }
+                );
+            }
+        });
 
         add(new JScrollPane(table, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED),
                 BorderLayout.CENTER);
@@ -87,25 +115,56 @@ public class VectorWindow extends JPanel implements Observer {
         return 32;
     }
 
-    private String formatVectorRegister(VectorRegister reg) {
+    public String getSelectedSew() {
+        return (String) sewSelector.getSelectedItem();
+    }
+
+    public void setSelectedSew(String sew) {
+        if (sew != null) {
+            sewSelector.setSelectedItem(sew);
+        }
+    }
+
+    public ValueFormat getWindowFormat() {
+        ValueFormat sel = (ValueFormat) formatSelector.getSelectedItem();
+        return sel != null ? sel : ValueFormat.HEX;
+    }
+
+    public void setWindowFormat(ValueFormat fmt) {
+        if (fmt != null) {
+            formatSelector.setSelectedItem(fmt);
+            updateRegisters();
+        }
+    }
+
+    public Map<Integer, ValueFormat> getRowOverrides() {
+        return new HashMap<>(rowOverrides);
+    }
+
+    public void setRowOverrides(Map<Integer, ValueFormat> overrides) {
+        rowOverrides.clear();
+        if (overrides != null) {
+            rowOverrides.putAll(overrides);
+        }
+        updateRegisters();
+    }
+
+    private ValueFormat effectiveFormat(int row) {
+        ValueFormat override = rowOverrides.get(row);
+        if (override != null) {
+            return override;
+        }
+        ValueFormat selected = (ValueFormat) formatSelector.getSelectedItem();
+        return selected != null ? selected : ValueFormat.HEX;
+    }
+
+    private String formatVectorRegister(VectorRegister reg, ValueFormat fmt) {
         int sew = getDisplaySew();
         int count = VectorRegisterFile.getVlen() / sew;
-        String fmt = (String) formatSelector.getSelectedItem();
         StringBuilder sb = new StringBuilder("[");
         for (int i = count - 1; i >= 0; i--) {
             if (i < count - 1) sb.append(", ");
-            if ("Float".equals(fmt) && sew == 32) {
-                int bits = (int) reg.getElementUnsigned(i, 32);
-                sb.append(Float.intBitsToFloat(bits));
-            } else if ("Signed".equals(fmt)) {
-                sb.append(reg.getElementSigned(i, sew));
-            } else if ("Unsigned".equals(fmt)) {
-                sb.append(reg.getElementUnsigned(i, sew));
-            } else {
-                long u = reg.getElementUnsigned(i, sew);
-                int hexDigits = sew / 4;
-                sb.append(String.format("0x%0" + hexDigits + "x", u));
-            }
+            sb.append(ValueFormat.formatElement(reg.getElementUnsigned(i, sew), sew, fmt));
         }
         sb.append("]");
         return sb.toString();
@@ -114,7 +173,14 @@ public class VectorWindow extends JPanel implements Observer {
     public void updateRegisters() {
         VectorRegister[] regs = VectorRegisterFile.getRegisters();
         for (int i = 0; i < regs.length; i++) {
-            tableModel.setDisplayAndUpdate(i, VALUE_COL, formatVectorRegister(regs[i]));
+            tableModel.setDisplayAndUpdate(i, VALUE_COL, formatVectorRegister(regs[i], effectiveFormat(i)));
+        }
+    }
+
+    private void updateRegisterCell(int row) {
+        VectorRegister[] regs = VectorRegisterFile.getRegisters();
+        if (row >= 0 && row < regs.length) {
+            tableModel.setDisplayAndUpdate(row, VALUE_COL, formatVectorRegister(regs[row], effectiveFormat(row)));
         }
     }
 
@@ -153,7 +219,7 @@ public class VectorWindow extends JPanel implements Observer {
                 VectorRegister reg = VectorRegisterFile.getRegister(name);
                 if (reg != null) {
                     highlightRow = reg.getNumber();
-                    tableModel.setDisplayAndUpdate(highlightRow, VALUE_COL, formatVectorRegister(reg));
+                    tableModel.setDisplayAndUpdate(highlightRow, VALUE_COL, formatVectorRegister(reg, effectiveFormat(highlightRow)));
                 }
             }
         } else if (observable == settings) {
@@ -185,7 +251,7 @@ public class VectorWindow extends JPanel implements Observer {
             data = new Object[regs.length][2];
             for (int i = 0; i < regs.length; i++) {
                 data[i][NAME_COL] = regs[i].getName();
-                data[i][VALUE_COL] = formatVectorRegister(regs[i]);
+                data[i][VALUE_COL] = formatVectorRegister(regs[i], effectiveFormat(i));
             }
         }
 

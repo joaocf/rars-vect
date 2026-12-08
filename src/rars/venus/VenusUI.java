@@ -12,12 +12,18 @@ import rars.venus.registers.RegistersWindow;
 import rars.venus.registers.VectorWindow;
 import rars.venus.run.*;
 import rars.venus.settings.*;
+import rars.venus.util.AppStateManager;
 
 import javax.swing.*;
+import javax.swing.event.MenuEvent;
+import javax.swing.event.MenuListener;
 import java.awt.*;
 import java.awt.event.*;
+import java.io.File;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /*
 Copyright (c) 2003-2013,  Pete Sanderson and Kenneth Vollmar
@@ -82,7 +88,9 @@ public class VenusUI extends JFrame {
 
     // components of the menubar
     private JMenu file, run, window, help, edit, settings;
-    private JMenuItem fileNew, fileOpen, fileClose, fileCloseAll, fileSave, fileSaveAs, fileSaveAll, fileDumpMemory, fileExit;
+    private JMenu fileOpenRecent;
+    private JMenuItem fileNew, fileOpen, fileClose, fileCloseAll, fileSave, fileSaveAs, fileSaveAll, fileDumpMemory,
+            fileSaveState, fileRestoreState, fileResetLayout, fileExit;
     private JMenuItem editUndo, editRedo, editCut, editCopy, editPaste, editFindReplace, editSelectAll;
     private JMenuItem runGo, runStep, runBackstep, runReset, runAssemble, runStop, runPause, runClearBreakpoints, runToggleBreakpoints;
     private JCheckBoxMenuItem settingsLabel, settingsPopupInput, settingsValueDisplayBase, settingsAddressDisplayBase,
@@ -102,7 +110,8 @@ public class VenusUI extends JFrame {
     // technique because it relates the button and menu item so closely
 
     private Action fileNewAction, fileOpenAction, fileCloseAction, fileCloseAllAction, fileSaveAction;
-    private Action fileSaveAsAction, fileSaveAllAction, fileDumpMemoryAction, fileExitAction;
+    private Action fileSaveAsAction, fileSaveAllAction, fileDumpMemoryAction,
+            fileSaveStateAction, fileRestoreStateAction, fileResetLayoutAction, fileExitAction;
     private Action editUndoAction;
     private Action editRedoAction;
     private Action editCutAction, editCopyAction, editPasteAction, editFindReplaceAction, editSelectAllAction;
@@ -217,11 +226,15 @@ public class VenusUI extends JFrame {
         FileStatus.set(FileStatus.NO_FILE);
 
         // This is invoked when opening the app.  It will set the app to
-        // appear at full screen size.
+        // appear at full screen size (unless a saved layout is restored).
         this.addWindowListener(
                 new WindowAdapter() {
                     public void windowOpened(WindowEvent e) {
-                        mainUI.setExtendedState(JFrame.MAXIMIZED_BOTH);
+                        if (AppStateManager.hasSavedState()) {
+                            SwingUtilities.invokeLater(() -> AppStateManager.restoreLayoutAndFormats(mainUI));
+                        } else {
+                            mainUI.setExtendedState(JFrame.MAXIMIZED_BOTH);
+                        }
                     }
                 });
 
@@ -230,9 +243,7 @@ public class VenusUI extends JFrame {
         this.addWindowListener(
                 new WindowAdapter() {
                     public void windowClosing(WindowEvent e) {
-                        if (mainUI.editor.closeAll()) {
-                            System.exit(0);
-                        }
+                        exitApplication();
                     }
                 });
 
@@ -244,10 +255,14 @@ public class VenusUI extends JFrame {
         this.pack();
         this.setVisible(true);
 
-        // Open files
-        if (!this.editor.open(paths)) {
-            System.out.println("Internal Error: could not open files" + String.join(", ", paths));
-            System.exit(1);
+        // Open files from CLI args, or restore saved working files if none specified
+        if (!paths.isEmpty()) {
+            if (!this.editor.open(paths)) {
+                System.out.println("Internal Error: could not open files" + String.join(", ", paths));
+                System.exit(1);
+            }
+        } else if (AppStateManager.hasSavedState()) {
+            AppStateManager.restoreWorkingFiles(mainUI);
         }
     }
 
@@ -304,11 +319,35 @@ public class VenusUI extends JFrame {
             fileDumpMemoryAction = new FileDumpMemoryAction("Dump Memory ...", loadIcon("Dump22.png"),
                     "Dump machine code or data in an available format", KeyEvent.VK_D, makeShortcut(KeyEvent.VK_D),
                     mainUI);
+            fileSaveStateAction = new GuiAction("Save App State", null,
+                    "Save window arrangement, format choices, and open working files", null, null) {
+                public void actionPerformed(ActionEvent e) {
+                    AppStateManager.saveState(mainUI);
+                }
+            };
+            fileRestoreStateAction = new GuiAction("Restore Saved State", null,
+                    "Restore saved window arrangement, format choices, and working files", null, null) {
+                public void actionPerformed(ActionEvent e) {
+                    if (!AppStateManager.hasSavedState()) {
+                        JOptionPane.showMessageDialog(mainUI, "No saved application state found.",
+                                "Restore Saved State", JOptionPane.INFORMATION_MESSAGE);
+                        return;
+                    }
+                    if (editor.closeAll()) {
+                        AppStateManager.restoreLayoutAndFormats(mainUI);
+                        AppStateManager.restoreWorkingFiles(mainUI);
+                    }
+                }
+            };
+            fileResetLayoutAction = new GuiAction("Reset Window Layout", null,
+                    "Reset window arrangement and splitters to default", null, null) {
+                public void actionPerformed(ActionEvent e) {
+                    AppStateManager.resetLayout(mainUI);
+                }
+            };
             fileExitAction = new GuiAction("Exit", null, "Exit Rars", KeyEvent.VK_X, null) {
                 public void actionPerformed(ActionEvent e) {
-                    if (editor.closeAll()) {
-                        System.exit(0);
-                    }
+                    exitApplication();
                 }
             };
 
@@ -523,6 +562,22 @@ public class VenusUI extends JFrame {
         fileNew.setIcon(loadIcon("New16.png"));
         fileOpen = new JMenuItem(fileOpenAction);
         fileOpen.setIcon(loadIcon("Open16.png"));
+        fileOpenRecent = new JMenu("Open Recent");
+        fileOpenRecent.setIcon(loadIcon("MyBlank16.gif"));
+        fileOpenRecent.addMenuListener(new MenuListener() {
+            @Override
+            public void menuSelected(MenuEvent e) {
+                populateRecentFilesMenu();
+            }
+
+            @Override
+            public void menuDeselected(MenuEvent e) {
+            }
+
+            @Override
+            public void menuCanceled(MenuEvent e) {
+            }
+        });
         fileClose = new JMenuItem(fileCloseAction);
         fileClose.setIcon(loadIcon("MyBlank16.gif"));
         fileCloseAll = new JMenuItem(fileCloseAllAction);
@@ -535,10 +590,17 @@ public class VenusUI extends JFrame {
         fileSaveAll.setIcon(loadIcon("MyBlank16.gif"));
         fileDumpMemory = new JMenuItem(fileDumpMemoryAction);
         fileDumpMemory.setIcon(loadIcon("Dump16.png"));
+        fileSaveState = new JMenuItem(fileSaveStateAction);
+        fileSaveState.setIcon(loadIcon("MyBlank16.gif"));
+        fileRestoreState = new JMenuItem(fileRestoreStateAction);
+        fileRestoreState.setIcon(loadIcon("MyBlank16.gif"));
+        fileResetLayout = new JMenuItem(fileResetLayoutAction);
+        fileResetLayout.setIcon(loadIcon("MyBlank16.gif"));
         fileExit = new JMenuItem(fileExitAction);
         fileExit.setIcon(loadIcon("MyBlank16.gif"));
         file.add(fileNew);
         file.add(fileOpen);
+        file.add(fileOpenRecent);
         file.add(fileClose);
         file.add(fileCloseAll);
         file.addSeparator();
@@ -548,6 +610,10 @@ public class VenusUI extends JFrame {
         if (DumpFormatLoader.getDumpFormats().size() > 0) {
             file.add(fileDumpMemory);
         }
+        file.addSeparator();
+        file.add(fileSaveState);
+        file.add(fileRestoreState);
+        file.add(fileResetLayout);
         file.addSeparator();
         file.add(fileExit);
 
@@ -1149,6 +1215,62 @@ public class VenusUI extends JFrame {
 
     public RegistersPane getRegistersPane() {
         return registersPane;
+    }
+
+    public JSplitPane getSplitter() {
+        return splitter;
+    }
+
+    public JSplitPane getHorizonSplitter() {
+        return horizonSplitter;
+    }
+
+    public void syncLabelWindowMenu(boolean visible) {
+        if (settingsLabel != null) {
+            settingsLabel.setSelected(visible);
+        }
+    }
+
+    private void exitApplication() {
+        String[] openPaths = editor.getOpenFilePaths();
+        EditPane activePane = mainPane.getEditPane();
+        String activePath = (activePane != null && !activePane.isNew()) ? activePane.getPathname() : "";
+        if (editor.closeAll()) {
+            AppStateManager.saveStateWithFiles(mainUI, openPaths, activePath);
+            System.exit(0);
+        }
+    }
+
+    private void populateRecentFilesMenu() {
+        fileOpenRecent.removeAll();
+        List<String> recent = AppStateManager.getRecentFiles();
+        if (recent.isEmpty()) {
+            JMenuItem emptyItem = new JMenuItem("(No Recent Files)");
+            emptyItem.setEnabled(false);
+            fileOpenRecent.add(emptyItem);
+            return;
+        }
+        for (String path : recent) {
+            File f = new File(path);
+            String label = f.getName() + "  [" + path + "]";
+            JMenuItem item = new JMenuItem(label);
+            item.setToolTipText(path);
+            item.addActionListener(e -> {
+                if (!f.isFile()) {
+                    JOptionPane.showMessageDialog(mainUI,
+                            "File not found:\n" + path,
+                            "Open Recent File",
+                            JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                editor.open(new ArrayList<>(Collections.singletonList(path)));
+            });
+            fileOpenRecent.add(item);
+        }
+        fileOpenRecent.addSeparator();
+        JMenuItem clearItem = new JMenuItem("Clear Recent Files");
+        clearItem.addActionListener(e -> AppStateManager.clearRecentFiles());
+        fileOpenRecent.add(clearItem);
     }
 
     /**

@@ -56,6 +56,7 @@ public class ExecutePane extends JDesktopPane {
     private NumberDisplayBaseChooser valueDisplayBase;
     private NumberDisplayBaseChooser addressDisplayBase;
     private boolean labelWindowVisible;
+    private boolean customBoundsRestored = false;
 
     /**
      * initialize the Execute pane with major components
@@ -137,6 +138,18 @@ public class ExecutePane extends JDesktopPane {
      *
      * @param visibility set to true or false
      */
+
+    public boolean isLabelWindowVisible() {
+        return labelWindowVisible;
+    }
+
+    public boolean hasCustomBoundsRestored() {
+        return customBoundsRestored;
+    }
+
+    public void setCustomBoundsRestored(boolean restored) {
+        this.customBoundsRestored = restored;
+    }
 
     public void setLabelWindowVisibility(boolean visibility) {
         if (!visibility && labelWindowVisible) {

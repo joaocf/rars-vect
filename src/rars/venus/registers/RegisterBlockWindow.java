@@ -11,6 +11,8 @@ import rars.util.Binary;
 import rars.venus.MonoRightCellRenderer;
 import rars.venus.NumberDisplayBaseChooser;
 import rars.venus.run.RunSpeedPanel;
+import rars.venus.util.TableCopyHelper;
+import rars.venus.util.ValueFormat;
 
 import javax.swing.*;
 import javax.swing.event.TableModelEvent;
@@ -19,6 +21,8 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.event.MouseEvent;
+import java.util.HashMap;
+import java.util.Map;
 import rars.util.Observable;
 import rars.util.Observer;
 
@@ -67,6 +71,9 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
     private static final int VALUE_COLUMN = 2;
 
     private Settings settings;
+    private ValueFormat windowFormat = ValueFormat.GLOBAL;
+    private final Map<Integer, ValueFormat> rowOverrides = new HashMap<>();
+    private JComboBox<ValueFormat> formatSelector;
 
 
     /**
@@ -90,7 +97,30 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
         for (int i = 0; i < table.getColumnCount(); i++) {
             table.getColumnModel().getColumn(i).setResizable(true);
         }
-        rars.venus.util.TableCopyHelper.install(table, -1);
+        TableCopyHelper.install(table, -1, true, (popup, point) -> {
+            int viewRow = table.rowAtPoint(point);
+            if (viewRow >= 0 && viewRow < table.getRowCount()) {
+                int modelRow = table.convertRowIndexToModel(viewRow);
+                ValueFormat.addFormatMenuItems(
+                        popup,
+                        rowOverrides.get(modelRow),
+                        getAvailableOverrideFormats(),
+                        fmt -> {
+                            if (fmt == null) {
+                                rowOverrides.remove(modelRow);
+                            } else {
+                                rowOverrides.put(modelRow, fmt);
+                            }
+                            updateRegisterCell(modelRow);
+                        },
+                        !rowOverrides.isEmpty(),
+                        () -> {
+                            rowOverrides.clear();
+                            updateRegisters();
+                        }
+                );
+            }
+        });
 
         // Display register values (String-ified) right-justified in mono font
         table.getColumnModel().getColumn(NAME_COLUMN).setCellRenderer(new RegisterCellRenderer(MonoRightCellRenderer.MONOSPACED_PLAIN_12POINT, SwingConstants.LEFT));
@@ -98,7 +128,77 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
         table.getColumnModel().getColumn(VALUE_COLUMN).setCellRenderer(new RegisterCellRenderer(MonoRightCellRenderer.MONOSPACED_PLAIN_12POINT, SwingConstants.RIGHT));
         table.setPreferredScrollableViewportSize(new Dimension(200, 700));
         this.setLayout(new BorderLayout());  // table display will occupy entire width if widened
-        this.add(new JScrollPane(table, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED));
+        this.add(new JScrollPane(table, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED), BorderLayout.CENTER);
+
+        JPanel formatBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        formatBar.add(new JLabel("Format:"));
+        formatSelector = new JComboBox<>(getAvailableWindowFormats());
+        formatSelector.setToolTipText("Value display format for this window (right-click a row to override individual values)");
+        formatSelector.addActionListener(e -> {
+            ValueFormat selected = (ValueFormat) formatSelector.getSelectedItem();
+            if (selected != null) {
+                windowFormat = selected;
+                updateRegisters();
+            }
+        });
+        formatBar.add(formatSelector);
+        this.add(formatBar, BorderLayout.SOUTH);
+    }
+
+    protected ValueFormat[] getAvailableWindowFormats() {
+        return ValueFormat.windowFormats();
+    }
+
+    protected ValueFormat[] getAvailableOverrideFormats() {
+        return ValueFormat.overrideFormats();
+    }
+
+    protected String formatRegisterValue(Register reg, ValueFormat fmt, int globalBase) {
+        if (fmt == null || fmt == ValueFormat.GLOBAL) {
+            return formatRegister(reg, globalBase);
+        }
+        if (Globals.getSettings().getBooleanSetting(Settings.Bool.RV64_ENABLED)) {
+            return ValueFormat.formatInt64(reg.getValue(), fmt, globalBase);
+        }
+        return ValueFormat.formatInt32((int) reg.getValue(), fmt, globalBase);
+    }
+
+    public ValueFormat getWindowFormat() {
+        return windowFormat;
+    }
+
+    public void setWindowFormat(ValueFormat fmt) {
+        if (fmt == null) {
+            fmt = ValueFormat.GLOBAL;
+        }
+        windowFormat = fmt;
+        if (formatSelector != null) {
+            formatSelector.setSelectedItem(fmt);
+        }
+        updateRegisters();
+    }
+
+    public Map<Integer, ValueFormat> getRowOverrides() {
+        return new HashMap<>(rowOverrides);
+    }
+
+    public void setRowOverrides(Map<Integer, ValueFormat> overrides) {
+        rowOverrides.clear();
+        if (overrides != null) {
+            rowOverrides.putAll(overrides);
+        }
+        updateRegisters();
+    }
+
+    private ValueFormat effectiveFormat(int row) {
+        return rowOverrides.getOrDefault(row, windowFormat);
+    }
+
+    private int getGlobalValueDisplayBase() {
+        if (Globals.getGui() != null) {
+            return Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
+        }
+        return NumberDisplayBaseChooser.getBase(settings.getBooleanSetting(Settings.Bool.DISPLAY_VALUES_IN_HEX));
     }
 
     protected abstract String formatRegister(Register value, int base);
@@ -116,12 +216,12 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
 
     private Object[][] setupWindow() {
         Object[][] tableData = new Object[registers.length][3];
+        int globalBase = NumberDisplayBaseChooser.getBase(settings.getBooleanSetting(Settings.Bool.DISPLAY_VALUES_IN_HEX));
         for (int i = 0; i < registers.length; i++) {
             tableData[i][0] = registers[i].getName();
             int temp = registers[i].getNumber();
             tableData[i][1] = temp == -1 ? "" : temp;
-            tableData[i][2] = formatRegister(registers[i],
-                    NumberDisplayBaseChooser.getBase(settings.getBooleanSetting(Settings.Bool.DISPLAY_VALUES_IN_HEX)));
+            tableData[i][2] = formatRegisterValue(registers[i], effectiveFormat(i), globalBase);
         }
         return tableData;
     }
@@ -156,9 +256,18 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
      * Update register display using specified display base
      */
     public void updateRegisters() {
+        int globalBase = getGlobalValueDisplayBase();
         for (int i = 0; i < registers.length; i++) {
-            ((RegTableModel) table.getModel()).setDisplayAndModelValueAt(formatRegister(registers[i],
-                    Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase()), i, 2);
+            ((RegTableModel) table.getModel()).setDisplayAndModelValueAt(
+                    formatRegisterValue(registers[i], effectiveFormat(i), globalBase), i, 2);
+        }
+    }
+
+    private void updateRegisterCell(int row) {
+        if (row >= 0 && row < registers.length) {
+            int globalBase = getGlobalValueDisplayBase();
+            ((RegTableModel) table.getModel()).setDisplayAndModelValueAt(
+                    formatRegisterValue(registers[row], effectiveFormat(row), globalBase), row, 2);
         }
     }
 
@@ -338,8 +447,8 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
             } finally {
                 Globals.memoryAndRegistersLock.unlock();
             }
-            int valueBase = Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
-            data[row][col] = NumberDisplayBaseChooser.formatNumber(val, valueBase);
+            int valueBase = getGlobalValueDisplayBase();
+            data[row][col] = formatRegisterValue(registers[row], effectiveFormat(row), valueBase);
             fireTableCellUpdated(row, col);
         }
 

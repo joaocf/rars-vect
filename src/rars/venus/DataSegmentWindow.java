@@ -8,6 +8,8 @@ import rars.simulator.SimulatorNotice;
 import rars.util.Binary;
 import rars.venus.run.RunSpeedPanel;
 import rars.venus.util.RepeatButton;
+import rars.venus.util.TableCopyHelper;
+import rars.venus.util.ValueFormat;
 
 import javax.swing.*;
 import javax.swing.event.TableModelEvent;
@@ -18,6 +20,8 @@ import javax.swing.table.TableModel;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 import rars.util.Observable;
 import rars.util.Observer;
 
@@ -65,7 +69,7 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
     private Container contentPane;
     private JPanel tablePanel;
     private JButton dataButton, nextButton, prevButton, stakButton, globButton, heapButton, extnButton, mmioButton, textButton;
-    private JCheckBox asciiDisplayCheckBox;
+    private JComboBox<ValueFormat> valueFormatSelector;
 
     private static final int VALUES_PER_ROW = 8;
     private static final int NUMBER_OF_ROWS = 16;  // with 8 value columns, this shows 512 bytes;
@@ -82,7 +86,8 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
     private static final boolean KERNEL_MODE = true;
 
     private boolean addressHighlighting = false;
-    private boolean asciiDisplay = false;
+    private ValueFormat windowFormat = ValueFormat.GLOBAL;
+    private final Map<Integer, ValueFormat> cellOverrides = new HashMap<>();
     private int addressRow, addressColumn, addressRowFirstAddress;
     private Settings settings;
 
@@ -162,16 +167,17 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
         for (NumberDisplayBaseChooser chooser : choosers) {
             features.add(chooser);
         }
-        asciiDisplayCheckBox = new JCheckBox("ASCII", asciiDisplay);
-        asciiDisplayCheckBox.setToolTipText("Display data segment values in ASCII (overrides Hexadecimal Values setting)");
-        asciiDisplayCheckBox.addItemListener(
-                new ItemListener() {
-                    public void itemStateChanged(ItemEvent e) {
-                        asciiDisplay = (e.getStateChange() == ItemEvent.SELECTED);
-                        DataSegmentWindow.this.updateValues();
-                    }
-                });
-        features.add(asciiDisplayCheckBox);
+        features.add(new JLabel("Format:"));
+        valueFormatSelector = new JComboBox<>(ValueFormat.windowFormats());
+        valueFormatSelector.setToolTipText("Display format for data segment values (right-click a cell to override individual values)");
+        valueFormatSelector.addActionListener(e -> {
+            ValueFormat selected = (ValueFormat) valueFormatSelector.getSelectedItem();
+            if (selected != null) {
+                windowFormat = selected;
+                DataSegmentWindow.this.updateValues();
+            }
+        });
+        features.add(valueFormatSelector);
 
         contentPane.add(features, BorderLayout.SOUTH);
     }
@@ -435,7 +441,35 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
         dataTable.getTableHeader().setReorderingAllowed(false);
         dataTable.getTableHeader().setResizingAllowed(true);
         dataTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        rars.venus.util.TableCopyHelper.install(dataTable, -1);
+        TableCopyHelper.install(dataTable, -1, true, (popup, point) -> {
+            int viewRow = dataTable.rowAtPoint(point);
+            int viewCol = dataTable.columnAtPoint(point);
+            if (viewRow >= 0 && viewCol >= 0) {
+                int modelRow = dataTable.convertRowIndexToModel(viewRow);
+                int modelCol = dataTable.convertColumnIndexToModel(viewCol);
+                if (modelCol != ADDRESS_COLUMN) {
+                    int addr = cellAddress(modelRow, modelCol);
+                    ValueFormat.addFormatMenuItems(
+                            popup,
+                            cellOverrides.get(addr),
+                            ValueFormat.overrideFormats(),
+                            fmt -> {
+                                if (fmt == null) {
+                                    cellOverrides.remove(addr);
+                                } else {
+                                    cellOverrides.put(addr, fmt);
+                                }
+                                updateSingleCell(modelRow, modelCol, addr);
+                            },
+                            !cellOverrides.isEmpty(),
+                            () -> {
+                                cellOverrides.clear();
+                                updateValues();
+                            }
+                    );
+                }
+            }
+        });
         // Addresses are column 0, render right-justified in mono font
         MonoRightCellRenderer monoRightCellRenderer = new MonoRightCellRenderer();
         dataTable.getColumnModel().getColumn(ADDRESS_COLUMN).setPreferredWidth(95);
@@ -491,9 +525,79 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
     }
 
 
-    private int getValueDisplayFormat() {
-        return (asciiDisplay) ? NumberDisplayBaseChooser.ASCII :
-                Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
+    public ValueFormat getWindowFormat() {
+        return windowFormat;
+    }
+
+    public void setWindowFormat(ValueFormat fmt) {
+        if (fmt == null) {
+            fmt = ValueFormat.GLOBAL;
+        }
+        windowFormat = fmt;
+        if (valueFormatSelector != null) {
+            valueFormatSelector.setSelectedItem(fmt);
+        }
+        updateValues();
+    }
+
+    public Map<Integer, ValueFormat> getCellOverrides() {
+        return new HashMap<>(cellOverrides);
+    }
+
+    public void setCellOverrides(Map<Integer, ValueFormat> overrides) {
+        cellOverrides.clear();
+        if (overrides != null) {
+            cellOverrides.putAll(overrides);
+        }
+        updateValues();
+    }
+
+    public int getBaseAddressIndex() {
+        return baseAddressSelector != null ? baseAddressSelector.getSelectedIndex() : -1;
+    }
+
+    public void setBaseAddressIndex(int index) {
+        if (baseAddressSelector != null && index >= 0 && index < baseAddressSelector.getItemCount()) {
+            baseAddressSelector.setSelectedIndex(index);
+        }
+    }
+
+    private int cellAddress(int row, int col) {
+        return firstAddress + row * BYTES_PER_ROW + (col - 1) * BYTES_PER_VALUE;
+    }
+
+    private ValueFormat effectiveFormat(int address) {
+        return cellOverrides.getOrDefault(address, windowFormat);
+    }
+
+    private String formatWordForAddress(int address, int wordValue, int globalBase) {
+        return ValueFormat.formatInt32(wordValue, effectiveFormat(address), globalBase);
+    }
+
+    private int readWordForDisplay(int address) {
+        try {
+            return Globals.memory.getWordNoNotify(address);
+        } catch (AddressErrorException aee) {
+            if (Memory.inTextSegment(address)) {
+                Integer raw = null;
+                try {
+                    raw = Globals.memory.getRawWordOrNull(address);
+                } catch (AddressErrorException ignored) {
+                }
+                return (raw != null) ? raw : 0;
+            }
+            return 0;
+        }
+    }
+
+    private void updateSingleCell(int row, int col, int address) {
+        if (tablePanel.getComponentCount() == 0) {
+            return;
+        }
+        int globalBase = Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
+        int wordVal = readWordForDisplay(address);
+        ((DataTableModel) dataTable.getModel()).setDisplayAndModelValueAt(
+                formatWordForAddress(address, wordVal, globalBase), row, col);
     }
 
     /**
@@ -506,38 +610,16 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
     public void updateModelForMemoryRange(int firstAddr) {
         if (tablePanel.getComponentCount() == 0)
             return; // ignore if no content to change
-        int valueBase = getValueDisplayFormat();
+        int valueBase = Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
         int addressBase = Globals.getGui().getMainPane().getExecutePane().getAddressDisplayBase();
         int address = firstAddr;
         TableModel dataModel = dataTable.getModel();
         for (int row = 0; row < NUMBER_OF_ROWS; row++) {
             ((DataTableModel) dataModel).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatUnsignedInteger(address, addressBase), row, ADDRESS_COLUMN);
             for (int column = 1; column < NUMBER_OF_COLUMNS; column++) {
-                try {
-                    ((DataTableModel) dataModel).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatNumber(Globals.memory.getWordNoNotify(address), valueBase), row, column);
-                } catch (AddressErrorException aee) {
-                    // Bit of a hack here.  Memory will throw an exception if you try to read directly from text segment when the
-                    // self-modifying code setting is disabled.  This is a good thing if it is the executing MIPS program trying to
-                    // read.  But not a good thing if it is the DataSegmentDisplay trying to read.  I'll trick Memory by
-                    // temporarily enabling the setting as "non persistent" so it won't write through to the registry.
-                    if (Memory.inTextSegment(address)) {
-                        Integer raw = null;
-                        try {
-                            raw = Globals.memory.getRawWordOrNull(address);
-                        } catch (AddressErrorException ignored) {
-                        }
-                        int displayValue = (raw != null) ? raw : 0;
-                        ((DataTableModel) dataModel).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatNumber(displayValue, valueBase), row, column);
-                    }
-                    // Bug Fix: the following line of code disappeared during the release 4.4 mods, but is essential to
-                    // display values of 0 for valid MIPS addresses that are outside the MARS simulated address space.  Such
-                    // addresses cause an AddressErrorException.  Prior to 4.4, they performed this line of code unconditionally.
-                    // With 4.4, I added the above IF statement to work with the text segment but inadvertently removed this line!
-                    // Now it becomes the "else" part, executed when not in text segment.  DPS 8-July-2014.
-                    else {
-                        ((DataTableModel) dataModel).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatNumber(0, valueBase), row, column);
-                    }
-                }
+                int displayValue = readWordForDisplay(address);
+                ((DataTableModel) dataModel).setDisplayAndModelValueAt(
+                        formatWordForAddress(address, displayValue, valueBase), row, column);
                 address += BYTES_PER_VALUE;
             }
         }
@@ -555,8 +637,8 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
         int row = offset / BYTES_PER_ROW;
         int column = (offset % BYTES_PER_ROW) / BYTES_PER_VALUE + 1; // column 0 reserved for address
         int valueBase = Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
-        ((DataTableModel) dataTable.getModel()).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatNumber(value, valueBase),
-                row, column);
+        ((DataTableModel) dataTable.getModel()).setDisplayAndModelValueAt(
+                formatWordForAddress(address, value, valueBase), row, column);
     }
 
     /**
@@ -918,7 +1000,7 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
         public boolean isCellEditable(int row, int col) {
             //Note that the data/cell address is constant,
             //no matter where the cell appears onscreen.
-            return col != ADDRESS_COLUMN && !asciiDisplay;
+            return col != ADDRESS_COLUMN && effectiveFormat(cellAddress(row, col)) != ValueFormat.ASCII;
         }
 
 
@@ -970,7 +1052,7 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
                 Globals.memoryAndRegistersLock.unlock();
             }// end synchronized block
             int valueBase = Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
-            data[row][col] = NumberDisplayBaseChooser.formatNumber(val, valueBase);
+            data[row][col] = formatWordForAddress(address, val, valueBase);
             fireTableCellUpdated(row, col);
         }
 

@@ -23,7 +23,7 @@ RARS-VECT 1.0 -- RISC-V Assembler and Runtime Simulator (RVV 1.0)
 
 ## Download & Build
 
-RARS-VECT 1.0 is distributed as an executable JAR (`rars-vect.jar`) and requires Java 8 or newer.
+RARS-VECT 1.0 is distributed as an executable JAR (`rars-vect.jar`) and requires Java 11 or newer.
 
   - **Releases**: [https://github.com/joaocf/rars-vect/releases](https://github.com/joaocf/rars-vect/releases)
   - **Run GUI**: `java -jar rars-vect.jar`

@@ -303,6 +303,7 @@ public class EditTabbedPane extends JTabbedPane {
                         "Save Operation Failed", JOptionPane.ERROR_MESSAGE);
                 return false;
             }
+            rars.venus.util.AppStateManager.addRecentFile(theFile.getPath());
             return true;
         }
         return false;
@@ -327,6 +328,7 @@ public class EditTabbedPane extends JTabbedPane {
             editor.setCurrentSaveDirectory(theFile.getParent());
             editPane.setPathname(theFile.getPath());
             editPane.setFileStatus(FileStatus.NOT_EDITED);
+            rars.venus.util.AppStateManager.addRecentFile(theFile.getPath());
             updateTitlesAndMenuState(editPane);
             return true;
         }
@@ -664,6 +666,7 @@ public class EditTabbedPane extends JTabbedPane {
                 mainPane.setSelectedComponent(EditTabbedPane.this);
                 editPane.tellEditingComponentToRequestFocusInWindow();
                 mostRecentlyOpenedFile = theFile;
+                rars.venus.util.AppStateManager.addRecentFile(currentFilePath);
             }
             return true;
         }
