@@ -224,7 +224,7 @@ color: var(--fg);
 <h1 class="title">RARS-VECT User Guide</h1>
 <p class="author">RV32IMFN + RISC-V Vector Extension (RVV 1.0,
 Zve32x/Zve32f)</p>
-<p class="date">Version 1.1</p>
+<p class="date">Version 1.2</p>
 </header>
 <nav id="TOC" role="doc-toc">
 <ul>
@@ -246,6 +246,8 @@ Source</a></li>
 <li><a href="#editor" id="toc-editor">Editor</a></li>
 <li><a href="#execute-pane-register-tabs" id="toc-execute-pane-register-tabs">Execute Pane &amp; Register
 Tabs</a></li>
+<li><a href="#value-display-formats-workspace-state" id="toc-value-display-formats-workspace-state">Value Display Formats
+&amp; Workspace State</a></li>
 <li><a href="#table-navigation-resizing-and-copying" id="toc-table-navigation-resizing-and-copying">Table Navigation,
 Resizing, and Copying</a></li>
 </ul></li>
@@ -309,13 +311,16 @@ a load/store access fault.</li>
 <div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars-vect.jar</span></code></pre></div></li>
 <li><p><strong>Headless CLI mode</strong>:</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars-vect.jar nc examples/rvv/vec_add.s</span></code></pre></div></li>
+<li><p><strong>Assembly listing (code, symbols, data
+segment)</strong>:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars-vect.jar nc lst examples/rvv/vec_add.s <span class="op">&gt;</span> vec_add.lst</span></code></pre></div></li>
 </ul>
 <h2 id="building-and-testing-from-source">Building and Testing from
 Source</h2>
-<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone https://github.com/joaocf/rars-vect <span class="at">--recursive</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> rars-vect</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">./build-jar.sh</span>    <span class="co"># builds rars-vect.jar</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">./test.sh</span>         <span class="co"># runs assembly, binary, pseudo-op, text-access, and trace tests</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone https://github.com/joaocf/rars-vect <span class="at">--recursive</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> rars-vect</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="ex">./build-jar.sh</span>    <span class="co"># builds rars-vect.jar</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="ex">./test.sh</span>         <span class="co"># runs assembly, binary, pseudo-op, text-access, and trace tests</span></span></code></pre></div>
 <hr />
 <h1 id="using-the-ide">3. Using the IDE</h1>
 <h2 id="editor">Editor</h2>
@@ -368,11 +373,38 @@ tabs:</p>
 <td><code>v0</code>–<code>v31</code></td>
 <td>Selectable <strong>SEW</strong> (<code>Auto</code>, <code>e8</code>,
 <code>e16</code>, <code>e32</code>) and <strong>Fmt</strong>
-(<code>Hex</code>, <code>Signed</code>, <code>Unsigned</code>,
+(<code>Hexadecimal</code>, <code>Signed Decimal</code>,
+<code>Unsigned Decimal</code>, <code>ASCII</code>,
 <code>Float</code>)</td>
 </tr>
 </tbody>
 </table>
+<h2 id="value-display-formats-workspace-state">Value Display Formats
+&amp; Workspace State</h2>
+<ul>
+<li><strong>Per-Window Formats</strong>: <strong>Data Segment</strong>,
+<strong>Registers</strong>, <strong>Floating Point</strong>,
+<strong>Control and Status</strong>, and <strong>Vector</strong> each
+provide a format selector (<code>Default (Global)</code>,
+<code>Hexadecimal</code>, <code>Signed Decimal</code>,
+<code>Unsigned Decimal</code>, <code>ASCII</code>, plus
+<code>Float</code> for FP/Vector).</li>
+<li><strong>Per-Value Overrides</strong>: Right-click any data cell or
+register row and choose <strong>Format Value As</strong> to override
+that individual value’s format (or <strong>Clear All Format
+Overrides</strong>). Data segment overrides are keyed by word address
+and persist when scrolling.</li>
+<li><strong>Workspace State &amp; Recent Files</strong>: Window
+arrangement, format choices, and open working files are saved
+automatically on exit and can be managed manually via <strong>File →
+Save App State</strong>, <strong>File → Restore Saved State</strong>,
+<strong>File → Reset Window Layout</strong>, and <strong>File → Open
+Recent</strong>.</li>
+<li><strong>Assembly Listing</strong>: After assembling, use
+<strong>File → Save Assembly Listing …</strong> to export
+<code>.text</code> instructions, global/local symbols, and initialized
+<code>.data</code> words to a <code>.lst</code> file.</li>
+</ul>
 <h2 id="table-navigation-resizing-and-copying">Table Navigation,
 Resizing, and Copying</h2>
 <p>All tables in the <strong>Execute</strong> and
@@ -629,19 +661,19 @@ clamping (<code>vmslt.vx</code>, <code>vmsgt.vx</code>,
 <code>vmerge.*</code>).</li>
 </ul>
 <p>Example (<code>vec_add.s</code> strip-mining loop):</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode asm"><code class="sourceCode fasm"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">loop:</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    vsetvli t4<span class="op">,</span> t0<span class="op">,</span> e32<span class="op">,</span> m1<span class="op">,</span> ta<span class="op">,</span> ma</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    vle32<span class="op">.</span>v v1<span class="op">,</span> <span class="op">(</span>t1<span class="op">)</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    vle32<span class="op">.</span>v v2<span class="op">,</span> <span class="op">(</span>t2<span class="op">)</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    vadd<span class="op">.</span>vv v3<span class="op">,</span> v1<span class="op">,</span> v2</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    vse32<span class="op">.</span>v v3<span class="op">,</span> <span class="op">(</span>t3<span class="op">)</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    slli t5<span class="op">,</span> t4<span class="op">,</span> <span class="dv">2</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="bu">add</span> t1<span class="op">,</span> t1<span class="op">,</span> t5</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">add</span> t2<span class="op">,</span> t2<span class="op">,</span> t5</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">add</span> t3<span class="op">,</span> t3<span class="op">,</span> t5</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">sub</span> t0<span class="op">,</span> t0<span class="op">,</span> t4</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    bnez t0<span class="op">,</span> loop</span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode asm"><code class="sourceCode fasm"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">loop:</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    vsetvli t4<span class="op">,</span> t0<span class="op">,</span> e32<span class="op">,</span> m1<span class="op">,</span> ta<span class="op">,</span> ma</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    vle32<span class="op">.</span>v v1<span class="op">,</span> <span class="op">(</span>t1<span class="op">)</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    vle32<span class="op">.</span>v v2<span class="op">,</span> <span class="op">(</span>t2<span class="op">)</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    vadd<span class="op">.</span>vv v3<span class="op">,</span> v1<span class="op">,</span> v2</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    vse32<span class="op">.</span>v v3<span class="op">,</span> <span class="op">(</span>t3<span class="op">)</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    slli t5<span class="op">,</span> t4<span class="op">,</span> <span class="dv">2</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="bu">add</span> t1<span class="op">,</span> t1<span class="op">,</span> t5</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">add</span> t2<span class="op">,</span> t2<span class="op">,</span> t5</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">add</span> t3<span class="op">,</span> t3<span class="op">,</span> t5</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">sub</span> t0<span class="op">,</span> t0<span class="op">,</span> t4</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    bnez t0<span class="op">,</span> loop</span></code></pre></div>
 <hr />
 <h1 id="limitations-memory-protection">7. Limitations &amp; Memory
 Protection</h1>
