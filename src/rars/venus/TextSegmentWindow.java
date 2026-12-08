@@ -162,8 +162,10 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
         table = new MyTippedJTable(tableModel);
         updateRowHeight();
 
-        // prevents cells in row from being highlighted when user clicks on breakpoint checkbox
-        table.setRowSelectionAllowed(false);
+        // Allow row selection for copying assembled code
+        table.setRowSelectionAllowed(true);
+        table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        installCopySupport(table);
 
         table.getColumnModel().getColumn(BREAK_COLUMN).setPreferredWidth(40);
         table.getColumnModel().getColumn(ADDRESS_COLUMN).setPreferredWidth(80);
@@ -174,8 +176,8 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
         CodeCellRenderer codeStepHighlighter = new CodeCellRenderer();
         table.getColumnModel().getColumn(BASIC_COLUMN).setCellRenderer(codeStepHighlighter);
         table.getColumnModel().getColumn(SOURCE_COLUMN).setCellRenderer(codeStepHighlighter);
-        // to render String right-justified in mono font
-        table.getColumnModel().getColumn(ADDRESS_COLUMN).setCellRenderer(new MonoRightCellRenderer());
+        // to render String right-justified using Settings row font
+        table.getColumnModel().getColumn(ADDRESS_COLUMN).setCellRenderer(new MachineCodeCellRenderer());
         table.getColumnModel().getColumn(CODE_COLUMN).setCellRenderer(new MachineCodeCellRenderer());
         table.getColumnModel().getColumn(BREAK_COLUMN).setCellRenderer(new CheckBoxTableCellRenderer());
         reorderColumns(); // Re-order columns according to current preference...
@@ -647,7 +649,7 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
     }
 
 
-    private void updateRowHeight() {
+    public void updateRowHeight() {
         if (table == null) {
             return;
         }
@@ -819,7 +821,11 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
             Settings settings = Globals.getSettings();
             boolean highlighting = textSegment.getCodeHighlighting();
 
-            if (highlighting && textSegment.getIntCodeAddressAtRow(row) == highlightAddress) {
+            if (isSelected) {
+                cell.setBackground(table.getSelectionBackground());
+                cell.setForeground(table.getSelectionForeground());
+                cell.setFont(settings.getFontByPosition(Settings.EVEN_ROW_FONT));
+            } else if (highlighting && textSegment.getIntCodeAddressAtRow(row) == highlightAddress) {
                 cell.setBackground(settings.getColorSettingByPosition(Settings.TEXTSEGMENT_HIGHLIGHT_BACKGROUND));
                 cell.setForeground(settings.getColorSettingByPosition(Settings.TEXTSEGMENT_HIGHLIGHT_FOREGROUND));
                 cell.setFont(settings.getFontByPosition(Settings.TEXTSEGMENT_HIGHLIGHT_FONT));
@@ -846,17 +852,66 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
                                                        boolean isSelected, boolean hasFocus, int row, int column) {
             JLabel cell = (JLabel) super.getTableCellRendererComponent(table, value,
                     isSelected, hasFocus, row, column);
-            cell.setFont(MonoRightCellRenderer.MONOSPACED_PLAIN_12POINT);
+            Settings settings = Globals.getSettings();
             cell.setHorizontalAlignment(SwingConstants.RIGHT);
-            if (row % 2 == 0) {
-                cell.setBackground(Globals.getSettings().getColorSettingByPosition(Settings.EVEN_ROW_BACKGROUND));
-                cell.setForeground(Globals.getSettings().getColorSettingByPosition(Settings.EVEN_ROW_FOREGROUND));
+            if (isSelected) {
+                cell.setBackground(table.getSelectionBackground());
+                cell.setForeground(table.getSelectionForeground());
+                cell.setFont(settings.getFontByPosition(Settings.EVEN_ROW_FONT));
+            } else if (row % 2 == 0) {
+                cell.setBackground(settings.getColorSettingByPosition(Settings.EVEN_ROW_BACKGROUND));
+                cell.setForeground(settings.getColorSettingByPosition(Settings.EVEN_ROW_FOREGROUND));
+                cell.setFont(settings.getFontByPosition(Settings.EVEN_ROW_FONT));
             } else {
-                cell.setBackground(Globals.getSettings().getColorSettingByPosition(Settings.ODD_ROW_BACKGROUND));
-                cell.setForeground(Globals.getSettings().getColorSettingByPosition(Settings.ODD_ROW_FOREGROUND));
+                cell.setBackground(settings.getColorSettingByPosition(Settings.ODD_ROW_BACKGROUND));
+                cell.setForeground(settings.getColorSettingByPosition(Settings.ODD_ROW_FOREGROUND));
+                cell.setFont(settings.getFontByPosition(Settings.ODD_ROW_FONT));
             }
             return cell;
         }
+    }
+
+    private void installCopySupport(JTable tbl) {
+        KeyStroke copyKey = KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
+        tbl.getInputMap(JComponent.WHEN_FOCUSED).put(copyKey, "copySelectedRows");
+        tbl.getActionMap().put("copySelectedRows", new AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                copyRowsToClipboard(tbl, false);
+            }
+        });
+        JPopupMenu popup = new JPopupMenu();
+        JMenuItem copySel = new JMenuItem("Copy Selected");
+        copySel.addActionListener(e -> copyRowsToClipboard(tbl, false));
+        JMenuItem copyAll = new JMenuItem("Copy All");
+        copyAll.addActionListener(e -> copyRowsToClipboard(tbl, true));
+        popup.add(copySel);
+        popup.add(copyAll);
+        tbl.setComponentPopupMenu(popup);
+    }
+
+    private void copyRowsToClipboard(JTable tbl, boolean allRows) {
+        int[] rows;
+        if (allRows || tbl.getSelectedRowCount() == 0) {
+            rows = new int[tbl.getRowCount()];
+            for (int i = 0; i < rows.length; i++) rows[i] = i;
+        } else {
+            rows = tbl.getSelectedRows();
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int r : rows) {
+            boolean first = true;
+            for (int c = 0; c < tbl.getColumnCount(); c++) {
+                if (tbl.convertColumnIndexToModel(c) == BREAK_COLUMN) continue;
+                if (!first) sb.append('\t');
+                Object val = tbl.getValueAt(r, c);
+                sb.append(val == null ? "" : val.toString());
+                first = false;
+            }
+            sb.append('\n');
+        }
+        java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(sb.toString());
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
     }
       
    

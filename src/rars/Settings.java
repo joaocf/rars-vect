@@ -252,18 +252,22 @@ public class Settings extends Observable {
      * Font for register highlighted background
      */
     public static final int REGISTER_HIGHLIGHT_FONT = 6;
+    /**
+     * Font for RARS Messages and Run I/O console
+     */
+    public static final int MESSAGES_FONT = 7;
 
     private static final String[] fontFamilySettingsKeys = {"EditorFontFamily", "EvenRowFontFamily",
             "OddRowFontFamily", " TextSegmentHighlightFontFamily", "TextSegmentDelayslotHighightFontFamily",
-            "DataSegmentHighlightFontFamily", "RegisterHighlightFontFamily"
+            "DataSegmentHighlightFontFamily", "RegisterHighlightFontFamily", "MessagesFontFamily"
     };
     private static final String[] fontStyleSettingsKeys = {"EditorFontStyle", "EvenRowFontStyle",
             "OddRowFontStyle", " TextSegmentHighlightFontStyle", "TextSegmentDelayslotHighightFontStyle",
-            "DataSegmentHighlightFontStyle", "RegisterHighlightFontStyle"
+            "DataSegmentHighlightFontStyle", "RegisterHighlightFontStyle", "MessagesFontStyle"
     };
     private static final String[] fontSizeSettingsKeys = {"EditorFontSize", "EvenRowFontSize",
             "OddRowFontSize", " TextSegmentHighlightFontSize", "TextSegmentDelayslotHighightFontSize",
-            "DataSegmentHighlightFontSize", "RegisterHighlightFontSize"
+            "DataSegmentHighlightFontSize", "RegisterHighlightFontSize", "MessagesFontSize"
     };
 
 
@@ -279,12 +283,12 @@ public class Settings extends Observable {
     // correctly rendering the left parenthesis character in the editor or text segment display.
     // See http://www.mirthcorp.com/community/issues/browse/MIRTH-1921?page=com.atlassian.jira.plugin.system.issuetabpanels:all-tabpanel
     private static final String[] defaultFontFamilySettingsValues = {"Monospaced", "Monospaced", "Monospaced",
-            "Monospaced", "Monospaced", "Monospaced", "Monospaced"
+            "Monospaced", "Monospaced", "Monospaced", "Monospaced", "Monospaced"
     };
     private static final String[] defaultFontStyleSettingsValues = {"Plain", "Plain", "Plain", "Plain",
-            "Plain", "Plain", "Plain"
+            "Plain", "Plain", "Plain", "Plain"
     };
-    private static final String[] defaultFontSizeSettingsValues = {"12", "12", "12", "12", "12", "12", "12",
+    private static final String[] defaultFontSizeSettingsValues = {"12", "12", "12", "12", "12", "12", "12", "12"
     };
 
 
