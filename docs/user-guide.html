@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang xml:lang>
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="author" content="RV32IMFN + RISC-V Vector Extension (RVV 1.0, Zve32x/Zve32f)" />
+  <title>RARS-VECT User Guide</title>
+  <style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">:root {
+--bg: #ffffff;
+--fg: #1f2328;
+--muted: #59636e;
+--accent: #0969da;
+--border: #d0d7de;
+--code-bg: #f6f8fa;
+--callout-bg: #ddf4ff;
+--callout-border: #54aeff;
+}
+@page {
+size: A4;
+margin: 18mm 16mm 18mm 16mm;
+@bottom-right {
+content: "Page " counter(page) " of " counter(pages);
+font-size: 9pt;
+color: #59636e;
+}
+}
+* {
+box-sizing: border-box;
+}
+body {
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+color: var(--fg);
+background: var(--bg);
+line-height: 1.6;
+max-width: 900px;
+margin: 0 auto;
+padding: 2rem 1.5rem;
+font-size: 15px;
+}
+h1, h2, h3, h4 {
+color: #0d1117;
+margin-top: 1.8em;
+margin-bottom: 0.6em;
+line-height: 1.25;
+page-break-after: avoid;
+}
+h1 {
+font-size: 2rem;
+border-bottom: 2px solid var(--accent);
+padding-bottom: 0.4rem;
+margin-top: 0;
+}
+h2 {
+font-size: 1.4rem;
+border-bottom: 1px solid var(--border);
+padding-bottom: 0.25rem;
+}
+h3 {
+font-size: 1.15rem;
+}
+p, ul, ol {
+margin-top: 0.5em;
+margin-bottom: 0.9em;
+}
+a {
+color: var(--accent);
+text-decoration: none;
+}
+a:hover {
+text-decoration: underline;
+}
+code {
+font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+font-size: 0.9em;
+background: var(--code-bg);
+padding: 0.15em 0.35em;
+border-radius: 4px;
+}
+pre {
+background: var(--code-bg);
+border: 1px solid var(--border);
+border-radius: 6px;
+padding: 0.85rem 1rem;
+overflow-x: auto;
+line-height: 1.45;
+page-break-inside: avoid;
+}
+pre code {
+background: transparent;
+padding: 0;
+font-size: 0.88em;
+}
+table {
+width: 100%;
+border-collapse: collapse;
+margin: 1rem 0;
+font-size: 0.92em;
+page-break-inside: avoid;
+}
+th, td {
+border: 1px solid var(--border);
+padding: 0.45rem 0.65rem;
+text-align: left;
+vertical-align: top;
+}
+th {
+background: var(--code-bg);
+font-weight: 600;
+}
+blockquote {
+margin: 1rem 0;
+padding: 0.6rem 1rem;
+background: var(--callout-bg);
+border-left: 4px solid var(--callout-border);
+border-radius: 0 6px 6px 0;
+page-break-inside: avoid;
+}
+#TOC {
+background: var(--code-bg);
+border: 1px solid var(--border);
+border-radius: 6px;
+padding: 0.8rem 1.2rem;
+margin-bottom: 1.5rem;
+}
+#TOC ul {
+margin: 0.2rem 0 0.2rem 1.1rem;
+padding: 0;
+}
+@media print {
+body {
+max-width: none;
+padding: 0;
+font-size: 11pt;
+}
+a {
+color: var(--fg);
+}
+}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">RARS-VECT User Guide</h1>
+<p class="author">RV32IMFN + RISC-V Vector Extension (RVV 1.0,
+Zve32x/Zve32f)</p>
+<p class="date">Version 1.0-rvv</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#introduction" id="toc-introduction">1. Introduction</a>
+<ul>
+<li><a href="#key-capabilities" id="toc-key-capabilities">Key
+Capabilities</a></li>
+</ul></li>
+<li><a href="#getting-started" id="toc-getting-started">2. Getting
+Started</a>
+<ul>
+<li><a href="#prerequisites" id="toc-prerequisites">Prerequisites</a></li>
+<li><a href="#running-the-prebuilt-jar" id="toc-running-the-prebuilt-jar">Running the Prebuilt JAR</a></li>
+<li><a href="#building-and-testing-from-source" id="toc-building-and-testing-from-source">Building and Testing from
+Source</a></li>
+</ul></li>
+<li><a href="#using-the-ide" id="toc-using-the-ide">3. Using the IDE</a>
+<ul>
+<li><a href="#editor" id="toc-editor">Editor</a></li>
+<li><a href="#execute-pane-register-tabs" id="toc-execute-pane-register-tabs">Execute Pane &amp; Register
+Tabs</a></li>
+<li><a href="#table-navigation-resizing-and-copying" id="toc-table-navigation-resizing-and-copying">Table Navigation,
+Resizing, and Copying</a></li>
+</ul></li>
+<li><a href="#settings-reference" id="toc-settings-reference">4.
+Settings Reference</a>
+<ul>
+<li><a href="#execution-trace-tab" id="toc-execution-trace-tab">Execution Trace Tab</a></li>
+</ul></li>
+<li><a href="#risc-v-vector-extension-zve32x-zve32f" id="toc-risc-v-vector-extension-zve32x-zve32f">5. RISC-V Vector
+Extension (<code>Zve32x</code> / <code>Zve32f</code>)</a>
+<ul>
+<li><a href="#architectural-parameters" id="toc-architectural-parameters">Architectural Parameters</a></li>
+<li><a href="#vector-csrs" id="toc-vector-csrs">Vector CSRs</a></li>
+<li><a href="#supported-instruction-groups" id="toc-supported-instruction-groups">Supported Instruction
+Groups</a></li>
+</ul></li>
+<li><a href="#rvv-examples" id="toc-rvv-examples">6. RVV
+Examples</a></li>
+<li><a href="#limitations-memory-protection" id="toc-limitations-memory-protection">7. Limitations &amp; Memory
+Protection</a></li>
+</ul>
+</nav>
+<h1 id="introduction">1. Introduction</h1>
+<p><strong>RARS-VECT</strong> is a fork of the <a href="https://github.com/TheThirdOne/rars">RARS RISC-V Assembler and
+Runtime Simulator</a> extended with support for the <strong>RISC-V
+Vector Extension (RVV 1.0)</strong> targeting 32-bit embedded/DSP cores
+(<code>RV32IMFN</code> + <code>Zve32x</code>/<code>Zve32f</code>), along
+with GUI, debugging, and tracing enhancements.</p>
+<blockquote>
+<p><strong>Repository &amp; Releases</strong>: <a href="https://github.com/joaocf/rars-vect">https://github.com/joaocf/rars-vect</a></p>
+</blockquote>
+<h2 id="key-capabilities">Key Capabilities</h2>
+<ul>
+<li><strong>Scalar &amp; Vector ISA</strong>: <code>RV32IMFN</code> plus
+<code>RVV 1.0</code> (<code>Zve32x</code> integer/fixed-point and
+<code>Zve32f</code> single-precision floating-point,
+<code>ELEN = 32</code>).</li>
+<li><strong>Configurable <code>VLEN</code></strong>: Selectable vector
+register width of <code>64</code>, <code>128</code> (default),
+<code>256</code>, or <code>512</code> bits.</li>
+<li><strong>Interactive Debugging</strong>: Step forward and backward
+(<code>BackStep</code>), inspect/highlight integer, FP, CSR, and vector
+registers (<code>v0</code>–<code>v31</code>), set breakpoints, and
+inspect memory.</li>
+<li><strong>Execution Trace</strong>: Bounded instruction or
+memory-access-only execution log with configurable history size.</li>
+<li><strong>Text Memory Protection</strong>: Self-modifying code is
+disallowed; data reads or writes to the <code>.text</code> segment raise
+a load/store access fault.</li>
+</ul>
+<hr />
+<h1 id="getting-started">2. Getting Started</h1>
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+<li>Java Runtime Environment (JRE) or JDK <strong>8 or newer</strong>
+(tested with OpenJDK 21).</li>
+</ul>
+<h2 id="running-the-prebuilt-jar">Running the Prebuilt JAR</h2>
+<ul>
+<li><p><strong>GUI mode</strong>:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars.jar</span></code></pre></div></li>
+<li><p><strong>Headless CLI mode</strong>:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars.jar nc examples/rvv/vec_add.s</span></code></pre></div></li>
+</ul>
+<h2 id="building-and-testing-from-source">Building and Testing from
+Source</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone https://github.com/joaocf/rars-vect <span class="at">--recursive</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> rars-vect</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">./build-jar.sh</span>    <span class="co"># builds rars.jar</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">./test.sh</span>         <span class="co"># runs assembly, binary, pseudo-op, text-access, and trace tests</span></span></code></pre></div>
+<hr />
+<h1 id="using-the-ide">3. Using the IDE</h1>
+<h2 id="editor">Editor</h2>
+<ul>
+<li>Syntax highlighting covers scalar/vector instructions, directives,
+<code>v0</code>–<code>v31</code>, <code>v0.t</code> masks, and
+<code>vtypei</code> tokens (<code>e8</code>–<code>e32</code>,
+<code>m1</code>–<code>m8</code>, <code>mf2</code>–<code>mf8</code>,
+<code>ta</code>/<code>tu</code>, <code>ma</code>/<code>mu</code>).</li>
+<li>Inline popup help shows instruction syntax and descriptions while
+typing.</li>
+</ul>
+<h2 id="execute-pane-register-tabs">Execute Pane &amp; Register
+Tabs</h2>
+<p>The right-hand <strong>Registers</strong> pane contains four
+tabs:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tab</th>
+<th>Contents</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Registers</strong></td>
+<td><code>x0</code>–<code>x31</code> and <code>pc</code></td>
+<td>32-bit integer registers</td>
+</tr>
+<tr class="even">
+<td><strong>Floating Point</strong></td>
+<td><code>f0</code>–<code>f31</code></td>
+<td>32-bit/64-bit FP registers</td>
+</tr>
+<tr class="odd">
+<td><strong>Control and Status</strong></td>
+<td>CSRs including <code>vl</code>, <code>vtype</code>,
+<code>vlenb</code>, <code>vstart</code>, <code>vxsat</code>,
+<code>vxrm</code>, <code>vcsr</code></td>
+<td>Hover over names for tooltips</td>
+</tr>
+<tr class="even">
+<td><strong>Vector</strong></td>
+<td><code>v0</code>–<code>v31</code></td>
+<td>Selectable <strong>SEW</strong> (<code>Auto</code>, <code>e8</code>,
+<code>e16</code>, <code>e32</code>) and <strong>Fmt</strong>
+(<code>Hex</code>, <code>Signed</code>, <code>Unsigned</code>,
+<code>Float</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="table-navigation-resizing-and-copying">Table Navigation,
+Resizing, and Copying</h2>
+<p>All tables in the <strong>Execute</strong> and
+<strong>Registers</strong> panes (<strong>Text Segment</strong>,
+<strong>Data Segment</strong>, <strong>Labels</strong>,
+<strong>Registers</strong>, <strong>Floating Point</strong>,
+<strong>Control and Status</strong>, <strong>Vector</strong>)
+support:</p>
+<ul>
+<li><strong>Column Resizing</strong>: Drag any column header divider to
+resize columns; horizontal scrollbars appear when needed.</li>
+<li><strong>Row, Cell, and Column Selection</strong>: Click cells/rows,
+or click a column header (in Vector, Data Segment, and Register tabs) to
+select the entire column (<code>Ctrl/Cmd+Click</code> adds
+columns).</li>
+<li><strong>Clipboard Copy</strong>:
+<ul>
+<li>Press <code>Ctrl+C</code> (<code>Cmd+C</code> on macOS) to copy the
+current selection.</li>
+<li>Right-click any cell or column header for <strong>Copy Column
+(&lt;name&gt;)</strong>, <strong>Copy Selected</strong>, and
+<strong>Copy All</strong>.</li>
+</ul></li>
+</ul>
+<hr />
+<h1 id="settings-reference">4. Settings Reference</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Menu Item</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Settings → Vector VLEN</strong></td>
+<td>Choose vector register length (<code>64</code>, <code>128</code>,
+<code>256</code>, or <code>512</code> bits). Updates <code>vlenb</code>
+(<code>VLEN/8</code>) immediately.</td>
+</tr>
+<tr class="even">
+<td><strong>Settings → Fonts…</strong></td>
+<td>Configure font family, style, and size independently for Editor,
+Tables &amp; Registers (Even/Odd rows), Highlighted Code/Data/Register,
+and Messages &amp; Console.</td>
+</tr>
+<tr class="odd">
+<td><strong>Settings → Highlighting…</strong></td>
+<td>Customize highlight colors and toggle data/register write
+highlighting.</td>
+</tr>
+<tr class="even">
+<td><strong>Settings → Instruction Trace…</strong></td>
+<td>Enable/disable execution tracing, toggle <strong>Log only memory
+accesses</strong>, and set <strong>Maximum trace entries</strong>
+(<code>1</code> to <code>1,000,000</code>, default
+<code>10000</code>).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="execution-trace-tab">Execution Trace Tab</h2>
+<p>When <strong>Instruction Trace</strong> is enabled, the
+<strong>Trace</strong> tab at the bottom of the IDE displays: -
+<strong>Instruction mode</strong> (default):
+<code>step  PC  machine_code  basic_instruction</code> -
+<strong>Memory-access-only mode</strong>:
+<code>step  READ/WRITE  addr=...  len=...  val=...</code> for scalar and
+vector data memory accesses.</p>
+<p>If execution exceeds the configured maximum trace entries, older
+entries are evicted and a truncation banner is shown at the top of the
+trace. Use <strong>Clear</strong> or <strong>Copy</strong> on the left
+of the <strong>Trace</strong> tab as needed.</p>
+<hr />
+<h1 id="risc-v-vector-extension-zve32x-zve32f">5. RISC-V Vector
+Extension (<code>Zve32x</code> / <code>Zve32f</code>)</h1>
+<h2 id="architectural-parameters">Architectural Parameters</h2>
+<ul>
+<li><strong>XLEN</strong>: <code>32</code> (RV32)</li>
+<li><strong>ELEN</strong>: <code>32</code> (supports <code>e8</code>,
+<code>e16</code>, <code>e32</code>; <code>vsetvl*</code> with
+<code>e64</code> sets <code>vill = 1</code> and
+<code>vl = 0</code>)</li>
+<li><strong>VLEN</strong>: <code>64</code>, <code>128</code> (default),
+<code>256</code>, or <code>512</code> bits
+(<code>vlenb = VLEN / 8</code>)</li>
+<li><strong>LMUL</strong>: <code>mf8</code>, <code>mf4</code>,
+<code>mf2</code>, <code>m1</code>, <code>m2</code>, <code>m4</code>,
+<code>m8</code> (subject to <code>SEW / LMUL &lt;= ELEN</code>)</li>
+</ul>
+<h2 id="vector-csrs">Vector CSRs</h2>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Address</th>
+<th>Name</th>
+<th>Access</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>0x008</code></td>
+<td><code>vstart</code></td>
+<td>RW</td>
+<td>Vector start element index (cleared after vector instructions)</td>
+</tr>
+<tr class="even">
+<td><code>0x009</code></td>
+<td><code>vxsat</code></td>
+<td>RW</td>
+<td>Fixed-point saturation flag (alias of <code>vcsr[0]</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>0x00A</code></td>
+<td><code>vxrm</code></td>
+<td>RW</td>
+<td>Fixed-point rounding mode (<code>0</code>=rnu, <code>1</code>=rne,
+<code>2</code>=rdn, <code>3</code>=rod; alias of
+<code>vcsr[2:1]</code>)</td>
+</tr>
+<tr class="even">
+<td><code>0x00F</code></td>
+<td><code>vcsr</code></td>
+<td>RW</td>
+<td>Vector control and status register</td>
+</tr>
+<tr class="odd">
+<td><code>0xC20</code></td>
+<td><code>vl</code></td>
+<td>RO</td>
+<td>Current vector length</td>
+</tr>
+<tr class="even">
+<td><code>0xC21</code></td>
+<td><code>vtype</code></td>
+<td>RO</td>
+<td>Current vector data type (<code>vill</code>, <code>vma</code>,
+<code>vta</code>, <code>vsew</code>, <code>vlmul</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>0xC22</code></td>
+<td><code>vlenb</code></td>
+<td>RO</td>
+<td>Vector register length in bytes (<code>VLEN / 8</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="supported-instruction-groups">Supported Instruction Groups</h2>
+<ol type="1">
+<li><strong>Configuration</strong>: <code>vsetvli</code>,
+<code>vsetivli</code>, <code>vsetvl</code> (plus short forms omitting
+<code>ta</code>/<code>ma</code> and <code>m1</code>).</li>
+<li><strong>Loads &amp; Stores</strong> (unmasked and <code>v0.t</code>
+masked):
+<ul>
+<li>Unit-stride: <code>vle{8,16,32}.v</code>,
+<code>vse{8,16,32}.v</code>, fault-only-first
+<code>vle{8,16,32}ff.v</code></li>
+<li>Mask &amp; whole-register: <code>vlm.v</code>, <code>vsm.v</code>,
+<code>vl{1,2,4,8}re{8,16,32}.v</code>, <code>vs{1,2,4,8}r.v</code></li>
+<li>Strided: <code>vlse{8,16,32}.v</code>,
+<code>vsse{8,16,32}.v</code></li>
+<li>Indexed (unordered &amp; ordered): <code>vluxei{8,16,32}.v</code>,
+<code>vsuxei{8,16,32}.v</code>, <code>vloxei{8,16,32}.v</code>,
+<code>vsoxei{8,16,32}.v</code></li>
+<li>Segment (<code>nf = 2..8</code>): <code>vlseg*</code>,
+<code>vsseg*</code>, <code>vlseg*ff.v</code>, <code>vlsseg*</code>,
+<code>vssseg*</code>, <code>vluxseg*</code>, <code>vsuxseg*</code>,
+<code>vloxseg*</code>, <code>vsoxseg*</code></li>
+</ul></li>
+<li><strong>Integer &amp; Fixed-Point</strong>:
+<ul>
+<li>Arithmetic, logic, shift, min/max, compare, mul/div/rem, MAC
+(<code>vadd</code>, <code>vsub</code>, <code>vrsub</code>,
+<code>vand</code>, <code>vor</code>, <code>vxor</code>,
+<code>vsll</code>, <code>vsrl</code>, <code>vsra</code>,
+<code>vmin*</code>, <code>vmax*</code>, <code>vms*</code>,
+<code>vmul*</code>, <code>vdiv*</code>, <code>vrem*</code>,
+<code>vmacc</code>, <code>vnmsac</code>, <code>vmadd</code>,
+<code>vnmsub</code>)</li>
+<li>Carry/borrow (<code>vadc</code>, <code>vmadc</code>,
+<code>vsbc</code>, <code>vmsbc</code>), extensions
+(<code>vzext.{vf2,vf4}</code>, <code>vsext.{vf2,vf4}</code>), move/merge
+(<code>vmv.*</code>, <code>vmerge.*</code>)</li>
+<li>Widening/narrowing &amp; fixed-point (<code>vwadd*</code>,
+<code>vwsub*</code>, <code>vwmul*</code>, <code>vwmacc*</code>,
+<code>vnsrl</code>, <code>vnsra</code>, <code>vsadd*</code>,
+<code>vssub*</code>, <code>vaadd*</code>, <code>vasub*</code>,
+<code>vsmul</code>, <code>vssrl</code>, <code>vssra</code>,
+<code>vnclip*</code>)</li>
+</ul></li>
+<li><strong>Floating-Point (<code>Zve32f</code>,
+<code>SEW = 32</code>)</strong>:
+<ul>
+<li><code>vfadd</code>, <code>vfsub</code>, <code>vfrsub</code>,
+<code>vfmul</code>, <code>vfdiv</code>, <code>vfrdiv</code>,
+<code>vfmin</code>, <code>vfmax</code>, <code>vfsgnj*</code>,
+<code>vfsqrt.v</code>, <code>vfclass.v</code>, <code>vfrsqrt7.v</code>,
+<code>vfrec7.v</code></li>
+<li>FMA (<code>vfmacc</code>, <code>vfnmacc</code>, <code>vfmsac</code>,
+<code>vfnmsac</code>, <code>vfmadd</code>, <code>vfnmadd</code>,
+<code>vfmsub</code>, <code>vfnmsub</code>)</li>
+<li>Comparisons (<code>vmfeq</code>, <code>vmfne</code>,
+<code>vmflt</code>, <code>vmfle</code>, <code>vmfgt</code>,
+<code>vmfge</code>), conversions (<code>vfcvt.*</code>,
+<code>vfcvt.rtz.*</code>), moves/merge (<code>vfmv.*</code>,
+<code>vfmerge.vfm</code>)</li>
+</ul></li>
+<li><strong>Reductions, Mask Ops &amp; Permutations</strong>:
+<ul>
+<li>Integer &amp; FP reductions: <code>vred*</code>,
+<code>vwredsum*</code>, <code>vfred*</code></li>
+<li>Mask-register ops:
+<code>vm{and,nand,andn,xor,or,nor,orn,xnor}.mm</code>,
+<code>vcpop.m</code>, <code>vfirst.m</code>, <code>vmsbf.m</code>,
+<code>vmsif.m</code>, <code>vmsof.m</code>, <code>viota.m</code>,
+<code>vid.v</code></li>
+<li>Permutations: <code>vslideup</code>, <code>vslidedown</code>,
+<code>vslide1up</code>, <code>vslide1down</code>,
+<code>vfslide1up</code>, <code>vfslide1down</code>,
+<code>vrgather</code>, <code>vrgatherei16.vv</code>,
+<code>vcompress.vm</code>, <code>vmv{1,2,4,8}r.v</code></li>
+</ul></li>
+<li><strong>Pseudo-Instructions</strong>: <code>vneg.v</code>,
+<code>vnot.v</code>, <code>vmcpy.m</code>, <code>vmclr.m</code>,
+<code>vmset.m</code>, <code>vmnot.m</code>, <code>vmsgt.vv</code>,
+<code>vmsgtu.vv</code>, <code>vmsge.vv</code>, <code>vmsgeu.vv</code>,
+<code>vfabs.v</code>, <code>vfneg.v</code>, and short
+<code>vsetvli</code>/<code>vsetivli</code> forms.</li>
+</ol>
+<hr />
+<h1 id="rvv-examples">6. RVV Examples</h1>
+<p>Four ready-to-run examples are included in
+<code>examples/rvv/</code>:</p>
+<ul>
+<li><code>examples/rvv/vec_add.s</code> — Vector-length agnostic integer
+array addition (<code>vsetvli</code> strip-mining).</li>
+<li><code>examples/rvv/vec_saxpy.s</code> — Single-precision
+floating-point SAXPY (<code>vfmacc.vf</code>).</li>
+<li><code>examples/rvv/vec_dot_product.s</code> — Integer dot product
+(<code>vmul.vv</code> + <code>vredsum.vs</code>).</li>
+<li><code>examples/rvv/vec_masked_clamp.s</code> — Masked vector
+clamping (<code>vmslt.vx</code>, <code>vmsgt.vx</code>,
+<code>vmerge.*</code>).</li>
+</ul>
+<p>Example (<code>vec_add.s</code> strip-mining loop):</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode asm"><code class="sourceCode fasm"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">loop:</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    vsetvli t4<span class="op">,</span> t0<span class="op">,</span> e32<span class="op">,</span> m1<span class="op">,</span> ta<span class="op">,</span> ma</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    vle32<span class="op">.</span>v v1<span class="op">,</span> <span class="op">(</span>t1<span class="op">)</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    vle32<span class="op">.</span>v v2<span class="op">,</span> <span class="op">(</span>t2<span class="op">)</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    vadd<span class="op">.</span>vv v3<span class="op">,</span> v1<span class="op">,</span> v2</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    vse32<span class="op">.</span>v v3<span class="op">,</span> <span class="op">(</span>t3<span class="op">)</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    slli t5<span class="op">,</span> t4<span class="op">,</span> <span class="dv">2</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="bu">add</span> t1<span class="op">,</span> t1<span class="op">,</span> t5</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">add</span> t2<span class="op">,</span> t2<span class="op">,</span> t5</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">add</span> t3<span class="op">,</span> t3<span class="op">,</span> t5</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">sub</span> t0<span class="op">,</span> t0<span class="op">,</span> t4</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    bnez t0<span class="op">,</span> loop</span></code></pre></div>
+<hr />
+<h1 id="limitations-memory-protection">7. Limitations &amp; Memory
+Protection</h1>
+<ul>
+<li><strong>No Self-Modifying Code</strong>: Reading or writing
+<code>.text</code> segment addresses from a running program raises a
+<code>LOAD_ACCESS_FAULT</code> or <code>STORE_ACCESS_FAULT</code>.</li>
+<li><strong>RV32 &amp; <code>ELEN = 32</code> Only</strong>: 64-bit
+vector elements (<code>e64</code>) and widening FP (<code>Zve64d</code>)
+are not supported.</li>
+</ul>
+<hr />
+<p><em>This documentation was generated by <strong>Gemini 4
+Hydrogen</strong> on <strong>2026-12-08</strong>.</em></p>
+</body>
+</html>
