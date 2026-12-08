@@ -67,7 +67,7 @@ public class FileDumpMemoryAction extends GuiAction {
     private int[] segmentListHighArray;
 
     private JComboBox<String> segmentListSelector;
-    private JComboBox formatListSelector;
+    private JComboBox<DumpFormat> formatListSelector;
 
     private VenusUI mainUI;
 
@@ -183,7 +183,7 @@ public class FileDumpMemoryAction extends GuiAction {
 
         // Next, create list of all available dump formats.
         ArrayList<DumpFormat> dumpFormats = DumpFormatLoader.getDumpFormats();
-        formatListSelector = new JComboBox(dumpFormats.toArray());
+        formatListSelector = new JComboBox<>(dumpFormats.toArray(new DumpFormat[0]));
         formatListSelector.setRenderer(new DumpFormatComboBoxRenderer(formatListSelector));
         formatListSelector.setSelectedIndex(0);
         JPanel formatPanel = new JPanel(new BorderLayout());
@@ -277,9 +277,9 @@ public class FileDumpMemoryAction extends GuiAction {
     // http://forum.java.sun.com/thread.jspa?threadID=488762&messageID=2292482
 
     private class DumpFormatComboBoxRenderer extends BasicComboBoxRenderer {
-        private JComboBox myMaster;
+        private JComboBox<DumpFormat> myMaster;
 
-        public DumpFormatComboBoxRenderer(JComboBox myMaster) {
+        public DumpFormatComboBoxRenderer(JComboBox<DumpFormat> myMaster) {
             super();
             this.myMaster = myMaster;
         }

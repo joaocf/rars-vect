@@ -170,10 +170,10 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.getTableHeader().setResizingAllowed(true);
         table.getColumnModel().getColumn(BREAK_COLUMN).setPreferredWidth(40);
-        table.getColumnModel().getColumn(ADDRESS_COLUMN).setPreferredWidth(80);
-        table.getColumnModel().getColumn(CODE_COLUMN).setPreferredWidth(80);
-        table.getColumnModel().getColumn(BASIC_COLUMN).setPreferredWidth(160);
-        table.getColumnModel().getColumn(SOURCE_COLUMN).setPreferredWidth(280);
+        table.getColumnModel().getColumn(ADDRESS_COLUMN).setPreferredWidth(95);
+        table.getColumnModel().getColumn(CODE_COLUMN).setPreferredWidth(95);
+        table.getColumnModel().getColumn(BASIC_COLUMN).setPreferredWidth(240);
+        table.getColumnModel().getColumn(SOURCE_COLUMN).setPreferredWidth(360);
 
         CodeCellRenderer codeStepHighlighter = new CodeCellRenderer();
         table.getColumnModel().getColumn(BASIC_COLUMN).setCellRenderer(codeStepHighlighter);
@@ -1034,6 +1034,9 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
             public String getToolTipText(MouseEvent e) {
                 Point p = e.getPoint();
                 int index = columnModel.getColumnIndexAtX(p.x);
+                if (index < 0) {
+                    return null;
+                }
                 int realIndex = columnModel.getColumn(index).getModelIndex();
                 return columnToolTips[realIndex];
             }
@@ -1046,6 +1049,9 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
                 public void mouseClicked(MouseEvent e) {
                     Point p = e.getPoint();
                     int index = columnModel.getColumnIndexAtX(p.x);
+                    if (index < 0) {
+                        return;
+                    }
                     int realIndex = columnModel.getColumn(index).getModelIndex();
                     if (realIndex == BREAK_COLUMN) {
                         JCheckBox check = ((JCheckBox) ((DefaultCellEditor) table.getCellEditor(0, index)).getComponent());

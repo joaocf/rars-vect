@@ -10,19 +10,27 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
 /**
- * Installs Ctrl/Cmd+C and right-click Copy Column / Copy Selected / Copy All support on JTables.
+ * Enables row/column selection, Ctrl/Cmd+C, and right-click Copy Column / Copy Selected / Copy All on JTables.
  */
 public final class TableCopyHelper {
     private TableCopyHelper() {
     }
 
     public static void install(JTable table, int skipModelColumn) {
+        install(table, skipModelColumn, true);
+    }
+
+    public static void install(JTable table, int skipModelColumn, boolean headerClickSelectsColumn) {
+        table.setRowSelectionAllowed(true);
+        table.setColumnSelectionAllowed(true);
+        table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+
         KeyStroke copyKey = KeyStroke.getKeyStroke(KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
-        table.getInputMap(JComponent.WHEN_FOCUSED).put(copyKey, "copySelectedRows");
-        table.getActionMap().put("copySelectedRows", new AbstractAction() {
+        table.getInputMap(JComponent.WHEN_FOCUSED).put(copyKey, "copySelection");
+        table.getActionMap().put("copySelection", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                copyRows(table, false, skipModelColumn);
+                copySelection(table, skipModelColumn);
             }
         });
 
@@ -30,10 +38,10 @@ public final class TableCopyHelper {
         JPopupMenu popup = new JPopupMenu();
         JMenuItem copyColItem = new JMenuItem("Copy Column");
         copyColItem.addActionListener(e -> copyColumn(table, lastClickedCol[0]));
-        JMenuItem copySelItem = new JMenuItem("Copy Selected Rows");
-        copySelItem.addActionListener(e -> copyRows(table, false, skipModelColumn));
-        JMenuItem copyAllItem = new JMenuItem("Copy All Rows");
-        copyAllItem.addActionListener(e -> copyRows(table, true, skipModelColumn));
+        JMenuItem copySelItem = new JMenuItem("Copy Selected");
+        copySelItem.addActionListener(e -> copySelection(table, skipModelColumn));
+        JMenuItem copyAllItem = new JMenuItem("Copy All");
+        copyAllItem.addActionListener(e -> copyAll(table, skipModelColumn));
         popup.add(copyColItem);
         popup.addSeparator();
         popup.add(copySelItem);
@@ -45,15 +53,46 @@ public final class TableCopyHelper {
                     int col = table.columnAtPoint(e.getPoint());
                     if (col >= 0 && col < table.getColumnCount()) {
                         lastClickedCol[0] = col;
-                        String name = table.getColumnName(col);
-                        copyColItem.setText("Copy Column (" + name + ")");
+                        copyColItem.setText("Copy Column (" + table.getColumnName(col) + ")");
                     }
                     popup.show(e.getComponent(), e.getX(), e.getY());
                 }
             }
 
-            @Override public void mousePressed(MouseEvent e) { maybeShow(e); }
-            @Override public void mouseReleased(MouseEvent e) { maybeShow(e); }
+            @Override
+            public void mousePressed(MouseEvent e) {
+                maybeShow(e);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                maybeShow(e);
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (!headerClickSelectsColumn || !SwingUtilities.isLeftMouseButton(e)
+                        || !(e.getSource() instanceof JTableHeader) || table.getRowCount() == 0) {
+                    return;
+                }
+                JTableHeader hdr = (JTableHeader) e.getSource();
+                if (hdr.getResizingColumn() != null) {
+                    return;
+                }
+                int col = table.columnAtPoint(e.getPoint());
+                if (col < 0 || col >= table.getColumnCount()) {
+                    return;
+                }
+                if (skipModelColumn >= 0 && table.convertColumnIndexToModel(col) == skipModelColumn) {
+                    return;
+                }
+                if ((e.getModifiersEx() & Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()) != 0) {
+                    table.addColumnSelectionInterval(col, col);
+                } else {
+                    table.setColumnSelectionInterval(col, col);
+                }
+                table.setRowSelectionInterval(0, table.getRowCount() - 1);
+            }
         };
 
         table.addMouseListener(popupTrigger);
@@ -75,18 +114,33 @@ public final class TableCopyHelper {
         setClipboard(sb.toString());
     }
 
-    private static void copyRows(JTable table, boolean allRows, int skipModelColumn) {
-        int[] rows;
-        if (allRows || table.getSelectedRowCount() == 0) {
-            rows = new int[table.getRowCount()];
-            for (int i = 0; i < rows.length; i++) rows[i] = i;
-        } else {
-            rows = table.getSelectedRows();
+    private static void copySelection(JTable table, int skipModelColumn) {
+        if (table.getSelectedRowCount() == 0) {
+            copyAll(table, skipModelColumn);
+            return;
         }
+        int[] rows = table.getSelectedRows();
+        int[] cols = table.getSelectedColumnCount() > 0 ? table.getSelectedColumns() : allColumns(table);
+        copyGrid(table, rows, cols, skipModelColumn);
+    }
+
+    private static void copyAll(JTable table, int skipModelColumn) {
+        int[] rows = new int[table.getRowCount()];
+        for (int i = 0; i < rows.length; i++) rows[i] = i;
+        copyGrid(table, rows, allColumns(table), skipModelColumn);
+    }
+
+    private static int[] allColumns(JTable table) {
+        int[] cols = new int[table.getColumnCount()];
+        for (int i = 0; i < cols.length; i++) cols[i] = i;
+        return cols;
+    }
+
+    private static void copyGrid(JTable table, int[] rows, int[] cols, int skipModelColumn) {
         StringBuilder sb = new StringBuilder();
         for (int r : rows) {
             boolean first = true;
-            for (int c = 0; c < table.getColumnCount(); c++) {
+            for (int c : cols) {
                 if (skipModelColumn >= 0 && table.convertColumnIndexToModel(c) == skipModelColumn) {
                     continue;
                 }

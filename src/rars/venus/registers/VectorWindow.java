@@ -59,8 +59,8 @@ public class VectorWindow extends JPanel implements Observer {
 
         tableModel = new VectorTableModel();
         table = new JTable(tableModel);
-        table.getColumnModel().getColumn(NAME_COL).setPreferredWidth(45);
-        table.getColumnModel().getColumn(VALUE_COL).setPreferredWidth(260);
+        table.getColumnModel().getColumn(NAME_COL).setPreferredWidth(55);
+        table.getColumnModel().getColumn(VALUE_COL).setPreferredWidth(420);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.getTableHeader().setResizingAllowed(true);
         table.getColumnModel().getColumn(NAME_COL).setResizable(true);

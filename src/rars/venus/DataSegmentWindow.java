@@ -435,16 +435,15 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
         dataTable.getTableHeader().setReorderingAllowed(false);
         dataTable.getTableHeader().setResizingAllowed(true);
         dataTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        dataTable.setRowSelectionAllowed(false);
         rars.venus.util.TableCopyHelper.install(dataTable, -1);
         // Addresses are column 0, render right-justified in mono font
         MonoRightCellRenderer monoRightCellRenderer = new MonoRightCellRenderer();
-        dataTable.getColumnModel().getColumn(ADDRESS_COLUMN).setPreferredWidth(60);
+        dataTable.getColumnModel().getColumn(ADDRESS_COLUMN).setPreferredWidth(95);
         dataTable.getColumnModel().getColumn(ADDRESS_COLUMN).setCellRenderer(monoRightCellRenderer);
         // Data cells are columns 1 onward, render right-justitifed in mono font but highlightable.
         AddressCellRenderer addressCellRenderer = new AddressCellRenderer();
         for (int i = 1; i < NUMBER_OF_COLUMNS; i++) {
-            dataTable.getColumnModel().getColumn(i).setPreferredWidth(60);
+            dataTable.getColumnModel().getColumn(i).setPreferredWidth(95);
             dataTable.getColumnModel().getColumn(i).setCellRenderer(addressCellRenderer);
         }
         dataTableScroller = new JScrollPane(dataTable, ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS,
@@ -1012,7 +1011,11 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
 
             cell.setHorizontalAlignment(SwingConstants.RIGHT);
             int rowFirstAddress = Binary.stringToInt(table.getValueAt(row, ADDRESS_COLUMN).toString());
-            if (settings.getBooleanSetting(Settings.Bool.DATA_SEGMENT_HIGHLIGHTING) && addressHighlighting &&
+            if (isSelected) {
+                cell.setBackground(table.getSelectionBackground());
+                cell.setForeground(table.getSelectionForeground());
+                cell.setFont(settings.getFontByPosition(Settings.EVEN_ROW_FONT));
+            } else if (settings.getBooleanSetting(Settings.Bool.DATA_SEGMENT_HIGHLIGHTING) && addressHighlighting &&
                     rowFirstAddress == addressRowFirstAddress && column == addressColumn) {
                 cell.setBackground(settings.getColorSettingByPosition(Settings.DATASEGMENT_HIGHLIGHT_BACKGROUND));
                 cell.setForeground(settings.getColorSettingByPosition(Settings.DATASEGMENT_HIGHLIGHT_FOREGROUND));
@@ -1057,6 +1060,9 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
                             String tip = null;
                             java.awt.Point p = e.getPoint();
                             int index = columnModel.getColumnIndexAtX(p.x);
+                            if (index < 0) {
+                                return null;
+                            }
                             int realIndex = columnModel.getColumn(index).getModelIndex();
                             return (realIndex < 2) ? columnToolTips[realIndex]
                                     : columnToolTips[2] + ((realIndex - 1) * 4) + columnToolTips[3];

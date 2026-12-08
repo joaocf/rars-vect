@@ -343,9 +343,12 @@ public class LabelsWindow extends JInternalFrame {
             LabelTableModel m = new LabelTableModel(labelData, LabelsWindow.columnNames);
             if (labelTable == null) {
                 labelTable = new MyTippedJTable(m);
+                rars.venus.util.TableCopyHelper.install(labelTable, -1, false);
             } else {
                 labelTable.setModel(m);
             }
+            labelTable.getColumnModel().getColumn(LABEL_COLUMN).setPreferredWidth(140);
+            labelTable.getColumnModel().getColumn(ADDRESS_COLUMN).setPreferredWidth(95);
             labelTable.getColumnModel().getColumn(ADDRESS_COLUMN).setCellRenderer(new MonoRightCellRenderer());
             return labelTable;
         }
@@ -472,6 +475,9 @@ public class LabelsWindow extends JInternalFrame {
             public String getToolTipText(MouseEvent e) {
                 Point p = e.getPoint();
                 int index = columnModel.getColumnIndexAtX(p.x);
+                if (index < 0) {
+                    return null;
+                }
                 int realIndex = columnModel.getColumn(index).getModelIndex();
                 return columnToolTips[realIndex];
             }
@@ -484,6 +490,9 @@ public class LabelsWindow extends JInternalFrame {
                 public void mouseClicked(MouseEvent e) {
                     Point p = e.getPoint();
                     int index = columnModel.getColumnIndexAtX(p.x);
+                    if (index < 0) {
+                        return;
+                    }
                     int realIndex = columnModel.getColumn(index).getModelIndex();
                     sortState = sortStateTransitions[sortState][realIndex];
                     tableSortComparator = tableSortingComparators.get(sortState);

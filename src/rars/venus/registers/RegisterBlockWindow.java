@@ -82,9 +82,9 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
                 new String[]{"Each register has a tool tip describing its usage convention", "Corresponding register number", valueTip}) {
         };
         updateRowHeight();
-        table.getColumnModel().getColumn(NAME_COLUMN).setPreferredWidth(50);
-        table.getColumnModel().getColumn(NUMBER_COLUMN).setPreferredWidth(25);
-        table.getColumnModel().getColumn(VALUE_COLUMN).setPreferredWidth(100);
+        table.getColumnModel().getColumn(NAME_COLUMN).setPreferredWidth(65);
+        table.getColumnModel().getColumn(NUMBER_COLUMN).setPreferredWidth(45);
+        table.getColumnModel().getColumn(VALUE_COLUMN).setPreferredWidth(120);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.getTableHeader().setResizingAllowed(true);
         for (int i = 0; i < table.getColumnCount(); i++) {
@@ -377,8 +377,11 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
             java.awt.Point p = e.getPoint();
             int rowIndex = rowAtPoint(p);
             int colIndex = columnAtPoint(p);
+            if (rowIndex < 0 || colIndex < 0) {
+                return null;
+            }
             int realColumnIndex = convertColumnIndexToModel(colIndex);
-            if (realColumnIndex == NAME_COLUMN) { //Register name column
+            if (realColumnIndex == NAME_COLUMN && rowIndex < regToolTips.length) { //Register name column
                 return regToolTips[rowIndex];
             } else {
                 //You can omit this part if you know you don't have any
@@ -395,6 +398,9 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
                         public String getToolTipText(MouseEvent e) {
                             java.awt.Point p = e.getPoint();
                             int index = columnModel.getColumnIndexAtX(p.x);
+                            if (index < 0) {
+                                return null;
+                            }
                             int realIndex = columnModel.getColumn(index).getModelIndex();
                             return columnToolTips[realIndex];
                         }

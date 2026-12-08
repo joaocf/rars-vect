@@ -123,7 +123,7 @@ public class ToolLoader {
                 try {
                     // grab the class, make sure it implements Tool, instantiate, add to menu
                     String toolClassName = CLASS_PREFIX + file.substring(0, file.indexOf(CLASS_EXTENSION) - 1);
-                    Class clas = Class.forName(toolClassName);
+                    Class<?> clas = Class.forName(toolClassName);
                     if (!Tool.class.isAssignableFrom(clas) ||
                             Modifier.isAbstract(clas.getModifiers()) ||
                             Modifier.isInterface(clas.getModifiers())) {
