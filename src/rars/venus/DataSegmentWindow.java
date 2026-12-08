@@ -18,8 +18,8 @@ import javax.swing.table.TableModel;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.Date;
-import java.util.Observable;
-import java.util.Observer;
+import rars.util.Observable;
+import rars.util.Observer;
 
 /*
 Copyright (c) 2003-2013,  Pete Sanderson and Kenneth Vollmar
@@ -210,7 +210,7 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
         // Select the memory address cell by generating a fake Mouse Pressed event within its
         // extent and explicitly invoking the table's mouse listener.
         MouseEvent fakeMouseEvent = new MouseEvent(dataTable, MouseEvent.MOUSE_PRESSED,
-                new Date().getTime(), MouseEvent.BUTTON1_MASK,
+                new Date().getTime(), MouseEvent.BUTTON1_DOWN_MASK,
                 (int) addressCell.getX() + 1,
                 (int) addressCell.getY() + 1, 1, false);
         MouseListener[] mouseListeners = dataTable.getMouseListeners();
@@ -519,16 +519,12 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
                     // read.  But not a good thing if it is the DataSegmentDisplay trying to read.  I'll trick Memory by
                     // temporarily enabling the setting as "non persistent" so it won't write through to the registry.
                     if (Memory.inTextSegment(address)) {
-                        int displayValue = 0;
-                        if (!Globals.getSettings().getBooleanSetting(Settings.Bool.SELF_MODIFYING_CODE_ENABLED)) {
-                            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.SELF_MODIFYING_CODE_ENABLED, true);
-                            try {
-                                displayValue = Globals.memory.getWordNoNotify(address);
-                            } catch (AddressErrorException e) {
-                                // Still got an exception?  Doesn't seem possible but if we drop through it will write default value 0.
-                            }
-                            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.SELF_MODIFYING_CODE_ENABLED, false);
+                        Integer raw = null;
+                        try {
+                            raw = Globals.memory.getRawWordOrNull(address);
+                        } catch (AddressErrorException ignored) {
                         }
+                        int displayValue = (raw != null) ? raw : 0;
                         ((DataTableModel) dataModel).setDisplayAndModelValueAt(NumberDisplayBaseChooser.formatNumber(displayValue, valueBase), row, column);
                     }
                     // Bug Fix: the following line of code disappeared during the release 4.4 mods, but is essential to
@@ -640,7 +636,7 @@ public class DataSegmentWindow extends JInternalFrame implements Observer {
         heapButton.setEnabled(true);
         extnButton.setEnabled(true);
         mmioButton.setEnabled(true);
-        textButton.setEnabled(settings.getBooleanSetting(Settings.Bool.SELF_MODIFYING_CODE_ENABLED));
+        textButton.setEnabled(false);
         prevButton.setEnabled(true);
         nextButton.setEnabled(true);
         dataButton.setEnabled(true);

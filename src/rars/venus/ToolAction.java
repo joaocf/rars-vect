@@ -65,7 +65,7 @@ public class ToolAction extends AbstractAction {
         try {
             // I am not sure if a new instance needs to be made each time
             // It may be possible to reduce this to tool.action()
-            tool.getClass().newInstance().action();
+            tool.getClass().getDeclaredConstructor().newInstance().action();
         } catch (Exception ex) {
         }
     }

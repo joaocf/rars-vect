@@ -11,7 +11,7 @@ import rars.venus.run.RunSpeedPanel;
 import javax.swing.*;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Observable;
+import rars.util.Observable;
 
 	/*
 Copyright (c) 2003-2010,  Pete Sanderson and Kenneth Vollmar

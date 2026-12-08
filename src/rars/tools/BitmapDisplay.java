@@ -9,7 +9,7 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.util.Observable;
+import rars.util.Observable;
 
 /*
 Copyright (c) 2010-2011,  Pete Sanderson and Kenneth Vollmar

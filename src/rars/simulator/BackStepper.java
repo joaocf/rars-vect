@@ -5,6 +5,7 @@ import rars.ProgramStatement;
 import rars.riscv.hardware.ControlAndStatusRegisterFile;
 import rars.riscv.hardware.FloatingPointRegisterFile;
 import rars.riscv.hardware.RegisterFile;
+import rars.riscv.hardware.VectorRegisterFile;
 import rars.riscv.Instruction;
 
 /*
@@ -54,6 +55,7 @@ public class BackStepper {
         CONTROL_AND_STATUS_REGISTER_RESTORE,
         CONTROL_AND_STATUS_REGISTER_BACKDOOR,
         FLOATING_POINT_REGISTER_RESTORE,
+        VECTOR_REGISTER_RESTORE,
         DO_NOTHING
     }
 
@@ -156,6 +158,9 @@ public class BackStepper {
                             break;
                         case FLOATING_POINT_REGISTER_RESTORE:
                             FloatingPointRegisterFile.updateRegisterLong(step.param1,step.param2);
+                            break;
+                        case VECTOR_REGISTER_RESTORE:
+                            VectorRegisterFile.restoreRegisterBytes(step.param1, step.paramBytes);
                             break;
                         case CONTROL_AND_STATUS_REGISTER_RESTORE:
                             ControlAndStatusRegisterFile.updateRegister(step.param1,step.param2);
@@ -316,6 +321,10 @@ public class BackStepper {
         return value;
     }
 
+    public void addVectorRegisterRestore(int register, byte[] oldBytes) {
+        backSteps.push(Action.VECTOR_REGISTER_RESTORE, pc(), register, oldBytes);
+    }
+
     /**
      * Add a new "back step" (the undo action) to the stack.  The action here
      * is to do nothing!  This is just a place holder so when user is backstepping
@@ -336,11 +345,16 @@ public class BackStepper {
         private ProgramStatement ps;   // statement whose action is being "undone" here
         private int param1;  // first parameter required by that action
         private long param2;  // optional second parameter required by that action
+        private byte[] paramBytes;
 
         // it is critical that BackStep object get its values by calling this method
         // rather than assigning to individual members, because of the technique used
         // to set its ps member (and possibly pc).
         private void assign(Action act, int programCounter, int parm1, long parm2) {
+            assign(act, programCounter, parm1, parm2, null);
+        }
+
+        private void assign(Action act, int programCounter, int parm1, long parm2, byte[] bytes) {
             action = act;
             pc = programCounter;
             try {
@@ -359,6 +373,7 @@ public class BackStepper {
             }
             param1 = parm1;
             param2 = parm2;
+            paramBytes = bytes;
          /*				
             System.out.println("backstep PUSH: action "+action+" pc "+rars.util.Binary.intToHexString(pc)+
          		                   " source "+((ps==null)? "none":ps.getSource())+
@@ -405,6 +420,14 @@ public class BackStepper {
         }
 
         private synchronized void push(Action act, int programCounter, int parm1, long parm2) {
+            push(act, programCounter, parm1, parm2, null);
+        }
+
+        private synchronized void push(Action act, int programCounter, int parm1, byte[] bytes) {
+            push(act, programCounter, parm1, 0, bytes);
+        }
+
+        private synchronized void push(Action act, int programCounter, int parm1, long parm2, byte[] bytes) {
             if (size == 0) {
                 top = 0;
                 size++;
@@ -416,7 +439,7 @@ public class BackStepper {
             }
             // We'll re-use existing objects rather than create/discard each time.
             // Must use assign() method rather than series of assignment statements!
-            stack[top].assign(act, programCounter, parm1, parm2);
+            stack[top].assign(act, programCounter, parm1, parm2, bytes);
         }
 
         private synchronized void push(Action act, int programCounter, int parm1) {

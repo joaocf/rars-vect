@@ -122,6 +122,7 @@ public class RunAssembleAction extends GuiAction {
 
                 RegisterFile.resetRegisters();
                 FloatingPointRegisterFile.resetRegisters();
+                rars.riscv.hardware.VectorRegisterFile.resetRegisters();
                 ControlAndStatusRegisterFile.resetRegisters();
                 InterruptController.reset();
 
@@ -135,6 +136,7 @@ public class RunAssembleAction extends GuiAction {
                 registersPane.getRegistersWindow().clearWindow();
                 registersPane.getFloatingPointWindow().clearWindow();
                 registersPane.getControlAndStatusWindow().clearWindow();
+                registersPane.getVectorWindow().clearWindow();
                 mainUI.setReset(true);
                 mainUI.setStarted(false);
                 mainUI.getMainPane().setSelectedComponent(executePane);

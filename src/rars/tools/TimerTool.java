@@ -33,8 +33,8 @@ import rars.riscv.hardware.InterruptController;
 import rars.riscv.hardware.ControlAndStatusRegisterFile;
 import rars.riscv.hardware.AddressErrorException;
 
-import java.util.Observable;
-import java.util.Observer;
+import rars.util.Observable;
+import rars.util.Observer;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.awt.GridLayout;

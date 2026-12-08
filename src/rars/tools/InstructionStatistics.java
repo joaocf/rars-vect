@@ -37,7 +37,7 @@ import rars.riscv.instructions.*;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.Observable;
+import rars.util.Observable;
 
 
 /**

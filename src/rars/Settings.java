@@ -8,7 +8,7 @@ import rars.venus.editors.jeditsyntax.SyntaxUtilities;
 import javax.swing.*;
 import java.awt.*;
 import java.util.HashMap;
-import java.util.Observable;
+import rars.util.Observable;
 import java.util.StringTokenizer;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
@@ -210,8 +210,9 @@ public class Settings extends Observable {
      * Number of letters to be matched by editor's instruction guide before popup generated (if popup enabled)
      */
     public static final int EDITOR_POPUP_PREFIX_LENGTH = 6;
+    public static final int VECTOR_VLEN = 7;
     // Match the above by position.
-    private static final String[] stringSettingsKeys = {"ExceptionHandler", "TextColumnOrder", "LabelSortState", "MemoryConfiguration", "CaretBlinkRate", "EditorTabSize", "EditorPopupPrefixLength"};
+    private static final String[] stringSettingsKeys = {"ExceptionHandler", "TextColumnOrder", "LabelSortState", "MemoryConfiguration", "CaretBlinkRate", "EditorTabSize", "EditorPopupPrefixLength", "VectorVlen"};
 
     /**
      * Last resort default values for String settings;
@@ -219,7 +220,7 @@ public class Settings extends Observable {
      * If you wish to change, do so before instantiating the Settings object.
      * Must match key by list position.
      */
-    private static String[] defaultStringSettingsValues = {"", "0 1 2 3 4", "0", "", "500", "8", "2"};
+    private static String[] defaultStringSettingsValues = {"", "0 1 2 3 4", "0", "", "500", "8", "2", "128"};
 
 
     // FONT SETTINGS.  Each array position has associated name.
@@ -581,6 +582,17 @@ public class Settings extends Observable {
         return stringSettingsValues[MEMORY_CONFIGURATION];
     }
 
+    public int getVectorVlen() {
+        try {
+            int val = Integer.parseInt(stringSettingsValues[VECTOR_VLEN]);
+            if (val == 64 || val == 128 || val == 256 || val == 512) {
+                return val;
+            }
+        } catch (NumberFormatException ignored) {
+        }
+        return rars.riscv.hardware.VectorRegisterFile.DEFAULT_VLEN;
+    }
+
     /**
      * Current editor font.  Retained for compatibility but replaced
      * by: getFontByPosition(Settings.EDITOR_FONT)
@@ -829,6 +841,11 @@ public class Settings extends Observable {
 
     public void setMemoryConfiguration(String config) {
         setStringSetting(MEMORY_CONFIGURATION, config);
+    }
+
+    public void setVectorVlen(int vlen) {
+        setStringSetting(VECTOR_VLEN, Integer.toString(vlen));
+        rars.riscv.hardware.VectorRegisterFile.setVlen(vlen);
     }
 
     /**

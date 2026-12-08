@@ -130,7 +130,7 @@ public class ToolLoader {
                         continue;
                     }
 
-                    toolList.add((Tool) clas.newInstance());
+                    toolList.add((Tool) clas.getDeclaredConstructor().newInstance());
                 } catch (Exception e) {
                     System.out.println("Error instantiating Tool from file " + file + ": " + e);
                 }

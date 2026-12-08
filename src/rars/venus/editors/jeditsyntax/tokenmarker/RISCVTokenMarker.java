@@ -447,6 +447,16 @@ public class RISCVTokenMarker extends TokenMarker {
                 cKeywords.add(r.getName(), Token.KEYWORD3);
                 cKeywords.add("f" + r.getNumber(), Token.KEYWORD3);
             }
+
+            // add vector register file and vtypei keywords
+            for (rars.riscv.hardware.VectorRegister vr : rars.riscv.hardware.VectorRegisterFile.getRegisters()) {
+                cKeywords.add(vr.getName(), Token.KEYWORD3);
+            }
+            cKeywords.add("v0.t", Token.KEYWORD3);
+            String[] vtypeKeywords = {"e8", "e16", "e32", "e64", "m1", "m2", "m4", "m8", "mf2", "mf4", "mf8", "ta", "tu", "ma", "mu"};
+            for (String kw : vtypeKeywords) {
+                cKeywords.add(kw, Token.KEYWORD2);
+            }
         }
         return cKeywords;
     }

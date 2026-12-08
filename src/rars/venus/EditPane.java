@@ -17,8 +17,8 @@ import java.awt.event.ItemListener;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
-import java.util.Observable;
-import java.util.Observer;
+import rars.util.Observable;
+import rars.util.Observer;
 
 /*
 Copyright (c) 2003-2011,  Pete Sanderson and Kenneth Vollmar

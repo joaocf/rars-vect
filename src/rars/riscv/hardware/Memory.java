@@ -8,8 +8,8 @@ import rars.riscv.Instruction;
 import rars.util.Binary;
 
 import java.util.Collection;
-import java.util.Observable;
-import java.util.Observer;
+import rars.util.Observable;
+import rars.util.Observer;
 import java.util.Vector;
 
 	/*
@@ -388,34 +388,9 @@ public class Memory extends Observable {
             relativeByteAddress = stackBaseAddress - address;
             oldValue = storeBytesInTable(stackBlockTable, relativeByteAddress, length, value);
         } else if (inTextSegment(address)) {
-            // Burch Mod (Jan 2013): replace throw with call to setStatement
-            // DPS adaptation 5-Jul-2013: either throw or call, depending on setting
-
-            if (Globals.getSettings().getBooleanSetting(Settings.Bool.SELF_MODIFYING_CODE_ENABLED)) {
-                if(address%4+length > 4){
-                    // TODO: add checks for halfword load not aligned to halfword boundary
-                    throw new AddressErrorException(
-                            "Load address crosses word boundary",
-                            SimulationException.LOAD_ADDRESS_MISALIGNED, address);
-                }
-                ProgramStatement oldStatement = getStatementNoNotify((address/4)*4);
-                if (oldStatement != null) {
-                    oldValue = oldStatement.getBinaryStatement();
-                }
-
-                // These manipulations set the bits in oldvalue to be like value was placed at address.
-                // TODO: like below, make this more clear
-                value <<= (address%4)*8;
-                int mask = length == 4 ? -1 : ((1<<(8*length))-1);
-                mask <<= (address%4)*8;
-                value = (value&mask) | (oldValue&~mask);
-                oldValue = (oldValue&mask) >> (address%4);
-                setStatement((address/4)*4, new ProgramStatement(value, (address/4)*4));
-            } else {
-                throw new AddressErrorException(
-                        "Cannot write directly to text segment!",
-                        SimulationException.STORE_ACCESS_FAULT, address);
-            }
+            throw new AddressErrorException(
+                    "Cannot write directly to text segment!",
+                    SimulationException.STORE_ACCESS_FAULT, address);
         } else if (address >= memoryMapBaseAddress && address < memoryMapLimitAddress) {
             // memory mapped I/O.
             relativeByteAddress = address - memoryMapBaseAddress;
@@ -454,19 +429,9 @@ public class Memory extends Observable {
             relative = (stackBaseAddress - address) >> 2; // convert byte address to words
             oldValue = storeWordInTable(stackBlockTable, relative, value);
         } else if (inTextSegment(address)) {
-            // Burch Mod (Jan 2013): replace throw with call to setStatement
-            // DPS adaptation 5-Jul-2013: either throw or call, depending on setting
-            if (Globals.getSettings().getBooleanSetting(Settings.Bool.SELF_MODIFYING_CODE_ENABLED)) {
-                ProgramStatement oldStatement = getStatementNoNotify(address);
-                if (oldStatement != null) {
-                    oldValue = oldStatement.getBinaryStatement();
-                }
-                setStatement(address, new ProgramStatement(value, address));
-            } else {
-                throw new AddressErrorException(
-                        "Cannot write directly to text segment!",
-                        SimulationException.STORE_ACCESS_FAULT, address);
-            }
+            throw new AddressErrorException(
+                    "Cannot write directly to text segment!",
+                    SimulationException.STORE_ACCESS_FAULT, address);
         } else if (address >= memoryMapBaseAddress && address < memoryMapLimitAddress) {
             // memory mapped I/O.
             relative = (address - memoryMapBaseAddress) >> 2; // convert byte address to word
@@ -636,24 +601,9 @@ public class Memory extends Observable {
             relativeByteAddress = address - memoryMapBaseAddress;
             value = fetchBytesFromTable(memoryMapBlockTable, relativeByteAddress, length);
         } else if (inTextSegment(address)) {
-            // Burch Mod (Jan 2013): replace throw with calls to getStatementNoNotify & getBinaryStatement
-            // DPS adaptation 5-Jul-2013: either throw or call, depending on setting
-            if (Globals.getSettings().getBooleanSetting(Settings.Bool.SELF_MODIFYING_CODE_ENABLED)) {
-                if(address%4+length > 4){
-                    // TODO: add checks for halfword load not aligned to halfword boundary
-                    throw new AddressErrorException(
-                            "Load address not aligned to word boundary ",
-                            SimulationException.LOAD_ADDRESS_MISALIGNED, address);
-                }
-                ProgramStatement stmt = getStatementNoNotify((address/4)*4);
-                // TODO: maybe find a way to make the bit manipulation more clear
-                // It just selects the right bytes from the word loaded
-                value = stmt == null ? 0 : length == 4 ? stmt.getBinaryStatement() : stmt.getBinaryStatement()>>(8*(address%4))&((1<<length*8)-1);
-            } else {
-                throw new AddressErrorException(
-                        "Cannot read directly from text segment!",
-                        SimulationException.LOAD_ACCESS_FAULT, address);
-            }
+            throw new AddressErrorException(
+                    "Cannot read directly from text segment!",
+                    SimulationException.LOAD_ACCESS_FAULT, address);
         } else {
             // falls outside addressing range
             throw new AddressErrorException("address out of range ",
@@ -698,16 +648,9 @@ public class Memory extends Observable {
             relative = (address - memoryMapBaseAddress) >> 2;
             value = fetchWordFromTable(memoryMapBlockTable, relative);
         } else if (inTextSegment(address)) {
-            // Burch Mod (Jan 2013): replace throw with calls to getStatementNoNotify & getBinaryStatement
-            // DPS adaptation 5-Jul-2013: either throw or call, depending on setting
-            if (Globals.getSettings().getBooleanSetting(Settings.Bool.SELF_MODIFYING_CODE_ENABLED)) {
-                ProgramStatement stmt = getStatementNoNotify(address);
-                value = stmt == null ? 0 : stmt.getBinaryStatement();
-            } else {
-                throw new AddressErrorException(
-                        "Cannot read directly from text segment!",
-                        SimulationException.LOAD_ACCESS_FAULT, address);
-            }
+            throw new AddressErrorException(
+                    "Cannot read directly from text segment!",
+                    SimulationException.LOAD_ACCESS_FAULT, address);
         } else {
             // falls outside addressing range
             throw new AddressErrorException("address out of range ",
@@ -898,16 +841,12 @@ public class Memory extends Observable {
 
     private ProgramStatement getStatement(int address, boolean notify) throws AddressErrorException {
         checkLoadWordAligned(address);
-        if (!Globals.getSettings().getBooleanSetting(Settings.Bool.SELF_MODIFYING_CODE_ENABLED)
-                && !inTextSegment(address)) {
+        if (!inTextSegment(address)) {
             throw new AddressErrorException(
                     "fetch address for text segment out of range ",
                     SimulationException.LOAD_ACCESS_FAULT, address);
         }
-        if (inTextSegment(address))
-            return readProgramStatement(address, textBaseAddress, textBlockTable, notify);
-        else
-            return new ProgramStatement(get(address, WORD_LENGTH_BYTES), address);
+        return readProgramStatement(address, textBaseAddress, textBlockTable, notify);
     }
 
 

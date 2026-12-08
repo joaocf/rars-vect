@@ -28,7 +28,14 @@ public class ControlAndStatusWindow extends RegisterBlockWindow {
             /*instret*/"Instructions retired (same as cycle in RARS)",
             /*cycleh*/ "High 32 bits of cycle",
             /*timeh*/  "High 32 bits of time",
-            /*instreth*/ "High 32 bits of instret"
+            /*instreth*/ "High 32 bits of instret",
+            /*vstart*/ "Vector start element index",
+            /*vxsat*/  "Vector fixed-point saturation flag",
+            /*vxrm*/   "Vector fixed-point rounding mode",
+            /*vcsr*/   "Vector control and status register (vxrm + vxsat)",
+            /*vl*/     "Vector length (number of elements)",
+            /*vtype*/  "Vector data type register",
+            /*vlenb*/  "Vector register length in bytes (VLEN/8)"
     };
 
     public ControlAndStatusWindow() {

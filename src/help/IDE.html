@@ -39,10 +39,12 @@ select the corresponding line of code in the editor.
 <li><b>Registers</b>: Registers are displayed at all times, even
 when you are editing and not running a program.  While writing your program,
 this serves as a useful reference for register names and their conventional
-uses (hover mouse over the register name to see tool tips).  There are three
-register tabs: the Register File (integer registers $0 through $31 plus LO,
-HI and the Program Counter), selected Coprocesor 0 registers (exceptions and
-interrupts), and Coprocessor 1 floating point registers.
+uses (hover mouse over the register name to see tool tips).  There are four
+register tabs: <i>Registers</i> (integer registers <code>x0</code> through <code>x31</code> plus <code>pc</code>),
+<i>Floating Point</i> (<code>f0</code> through <code>f31</code>),
+<i>Control and Status</i> (CSRs including <code>vl</code>, <code>vtype</code>, <code>vlenb</code>, <code>vstart</code>, <code>vxsat</code>, <code>vxrm</code>, and <code>vcsr</code>),
+and <i>Vector</i> (<code>v0</code> through <code>v31</code> with selectable element width and display format).
+The vector register length (<code>VLEN</code>) can be configured under <i>Settings &rarr; Vector VLEN</i>.
 
 <li><b>Assembly</b>: Select <i>Assemble</i> from the <i>Run</i> menu or the
 corresponding toolbar icon to assemble the file currently in the Edit tab.

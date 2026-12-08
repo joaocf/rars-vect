@@ -8,6 +8,7 @@ import rars.riscv.hardware.ControlAndStatusRegisterFile;
 import rars.riscv.hardware.FloatingPointRegisterFile;
 import rars.riscv.hardware.Register;
 import rars.riscv.hardware.RegisterFile;
+import rars.riscv.hardware.VectorRegisterFile;
 import rars.riscv.BasicInstruction;
 import rars.riscv.BasicInstructionFormat;
 import rars.riscv.Instruction;
@@ -178,6 +179,7 @@ public class ProgramStatement implements Comparable<ProgramStatement> {
         TokenTypes tokenType, nextTokenType;
         String tokenValue;
         int registerNumber;
+        int vtypei = 0;
         this.numOperands = 0;
         for (int i = 1; i < strippedTokenList.size(); i++) {
             token = strippedTokenList.get(i);
@@ -235,6 +237,40 @@ public class ProgramStatement implements Comparable<ProgramStatement> {
                     return;
                 }
                 this.operands[this.numOperands++] = registerNumber;
+            } else if (tokenType == TokenTypes.VECTOR_REGISTER_NAME) {
+                registerNumber = VectorRegisterFile.getRegister(tokenValue).getNumber();
+                basicStatementElement = "v" + registerNumber;
+                basic += basicStatementElement;
+                basicStatementList.addString(basicStatementElement);
+                this.operands[this.numOperands++] = registerNumber;
+            } else if (tokenType == TokenTypes.VECTOR_MASK) {
+                basicStatementElement = "v0.t";
+                basic += basicStatementElement;
+                basicStatementList.addString(basicStatementElement);
+            } else if (tokenType == TokenTypes.VTYPE_SEW) {
+                int sewCode = tokenValue.equals("e8") ? 0 : tokenValue.equals("e16") ? 1 : tokenValue.equals("e32") ? 2 : 3;
+                vtypei |= (sewCode << 3);
+                basic += tokenValue;
+                basicStatementList.addString(tokenValue);
+            } else if (tokenType == TokenTypes.VTYPE_LMUL) {
+                int lmulCode = tokenValue.equals("m1") ? 0 : tokenValue.equals("m2") ? 1 : tokenValue.equals("m4") ? 2 :
+                        tokenValue.equals("m8") ? 3 : tokenValue.equals("mf2") ? 5 : tokenValue.equals("mf4") ? 6 : 7;
+                vtypei |= lmulCode;
+                basic += tokenValue;
+                basicStatementList.addString(tokenValue);
+            } else if (tokenType == TokenTypes.VTYPE_TA) {
+                if (tokenValue.equals("ta")) {
+                    vtypei |= (1 << 6);
+                }
+                basic += tokenValue;
+                basicStatementList.addString(tokenValue);
+            } else if (tokenType == TokenTypes.VTYPE_MA) {
+                if (tokenValue.equals("ma")) {
+                    vtypei |= (1 << 7);
+                }
+                basic += tokenValue;
+                basicStatementList.addString(tokenValue);
+                this.operands[this.numOperands++] = vtypei;
             } else if(tokenType == TokenTypes.ROUNDING_MODE){
                 int rounding_mode = -1;
                 if(tokenValue.equals("rne")){
@@ -296,7 +332,7 @@ public class ProgramStatement implements Comparable<ProgramStatement> {
                     basicStatementList.addValue(address);
                 }
                 this.operands[this.numOperands++] = address;
-            } else if (tokenType == TokenTypes.INTEGER_5 || tokenType == TokenTypes.INTEGER_6 || tokenType == TokenTypes.INTEGER_12 ||
+            } else if (tokenType == TokenTypes.INTEGER_5 || tokenType == TokenTypes.INTEGER_5S || tokenType == TokenTypes.INTEGER_6 || tokenType == TokenTypes.INTEGER_12 ||
                     tokenType == TokenTypes.INTEGER_12U || tokenType == TokenTypes.INTEGER_20 || tokenType == TokenTypes.INTEGER_32) {
 
                 int tempNumeric = Binary.stringToInt(tokenValue);
@@ -343,7 +379,7 @@ public class ProgramStatement implements Comparable<ProgramStatement> {
                  **************************  END DPS 3-July-2008 COMMENTS *******************************/
 
                 basic += tempNumeric;
-                if (tokenType == TokenTypes.INTEGER_5) {
+                if (tokenType == TokenTypes.INTEGER_5 || tokenType == TokenTypes.INTEGER_5S) {
                     basicStatementList.addShortValue(tempNumeric);
                 } else {
                     basicStatementList.addValue(tempNumeric);
@@ -401,8 +437,11 @@ public class ProgramStatement implements Comparable<ProgramStatement> {
             this.insertBinaryCode(this.operands[1], Instruction.operandMask[1], errors);
             this.insertBinaryCode(toBranchImmediate(this.operands[2]), Instruction.operandMask[2], errors);
         } else {  // Everything else is normal
-            for (int i = 0; i < this.numOperands; i++)
-                this.insertBinaryCode(this.operands[i], Instruction.operandMask[i], errors);
+            for (int i = 0; i < this.numOperands; i++) {
+                if (this.machineStatement.indexOf(Instruction.operandMask[i]) != -1) {
+                    this.insertBinaryCode(this.operands[i], Instruction.operandMask[i], errors);
+                }
+            }
         }
         this.binaryStatement = Binary.binaryStringToInt(this.machineStatement);
     }
@@ -758,9 +797,26 @@ public class ProgramStatement implements Comparable<ProgramStatement> {
                     statementList.addString("(");
                 } else if (tokenType.equals(TokenTypes.RIGHT_PAREN)) {
                     statementList.addString(")");
+                } else if (tokenType.equals(TokenTypes.VECTOR_MASK)) {
+                    statementList.addString("v0.t");
+                } else if (tokenType.equals(TokenTypes.VTYPE_SEW)) {
+                    int vtypei = operands[i];
+                    String[] sewNames = {"e8", "e16", "e32", "e64", "e?", "e?", "e?", "e?"};
+                    String[] lmulNames = {"m1", "m2", "m4", "m8", "m?", "mf2", "mf4", "mf8"};
+                    String sewStr = sewNames[(vtypei >>> 3) & 0x7];
+                    String lmulStr = lmulNames[vtypei & 0x7];
+                    String taStr = ((vtypei & 0x40) != 0) ? "ta" : "tu";
+                    String maStr = ((vtypei & 0x80) != 0) ? "ma" : "mu";
+                    statementList.addString(sewStr + "," + lmulStr + "," + taStr + "," + maStr);
+                    tokenListCounter += 3;
+                    notOperand = false;
                 } else if (tokenType.toString().contains("REGISTER")) {
-                    String marker = (tokenType.toString().contains("FP_REGISTER")) ? "f" : "x";
+                    String marker = tokenType.equals(TokenTypes.VECTOR_REGISTER_NAME) ? "v"
+                            : (tokenType.toString().contains("FP_REGISTER")) ? "f" : "x";
                     statementList.addString(marker + operands[i]);
+                    notOperand = false;
+                } else if (tokenType.equals(TokenTypes.INTEGER_5S)) {
+                    statementList.addShortValue((operands[i] << 27) >> 27);
                     notOperand = false;
                 } else if (tokenType.equals(TokenTypes.INTEGER_12)) {
                     statementList.addValue((operands[i]<<20)>>20);
@@ -786,6 +842,10 @@ public class ProgramStatement implements Comparable<ProgramStatement> {
                 statementList.addString("(");
             } else if (tokenType.equals(TokenTypes.RIGHT_PAREN)) {
                 statementList.addString(")");
+            } else if (tokenType.equals(TokenTypes.VECTOR_MASK)) {
+                statementList.addString(",v0.t");
+            } else if (tokenType.equals(TokenTypes.VECTOR_REGISTER_NAME)) {
+                statementList.addString(",v0");
             }
             tokenListCounter++;
         }

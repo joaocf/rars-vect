@@ -70,7 +70,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import javax.swing.*;
 import java.awt.*;
-import java.util.Observable;
+import rars.util.Observable;
 
 import java.io.BufferedWriter;
 import java.io.FileWriter;

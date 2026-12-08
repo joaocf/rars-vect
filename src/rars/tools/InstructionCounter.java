@@ -36,7 +36,7 @@ import rars.riscv.BasicInstructionFormat;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.Observable;
+import rars.util.Observable;
 
 /**
  * Instruction counter tool. Can be used to know how many instructions

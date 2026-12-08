@@ -5,7 +5,7 @@ import rars.Settings;
 import rars.assembler.SymbolTable;
 import rars.riscv.Instruction;
 
-import java.util.Observer;
+import rars.util.Observer;
 
 /*
 Copyright (c) 2003-2008,  Pete Sanderson and Kenneth Vollmar

@@ -20,10 +20,12 @@
 <h4>Some RARS Assembler and Simulator Limitations</h4>
 </center>
 
-RARS aims to assemble RV32IMFN.
+RARS aims to assemble RV32IMFN + RVV 1.0 (<code>Zve32x</code>/<code>Zve32f</code>).
 
-<p>Limitations of RARS as of Release 1.0 include:
+<p>Limitations and constraints include:
 <ul>
+<li>Only 32-bit RV32 with vector <code>ELEN = 32</code> (<code>e8</code>, <code>e16</code>, <code>e32</code> elements) is supported; 64-bit vector elements (<code>e64</code>) are rejected with <code>vill = 1</code>. <code>VLEN</code> is configurable (64, 128, 256, or 512 bits; default 128).</li>
+<li>Self-modifying code is not supported; reading or writing text (code) segment memory from a running program raises a load/store access fault.</li>
 <li>Memory segments (text, data, stack) are limited to 4MB each starting at their
 respective base addresses.</li>
 <li>There is no pipelined mode.</li>

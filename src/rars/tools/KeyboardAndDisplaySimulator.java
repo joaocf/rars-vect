@@ -15,7 +15,7 @@ import javax.swing.text.DefaultCaret;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.Arrays;
-import java.util.Observable;
+import rars.util.Observable;
 import java.util.Random;
 
 

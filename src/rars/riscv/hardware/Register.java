@@ -1,6 +1,6 @@
 package rars.riscv.hardware;
 
-import java.util.Observable;
+import rars.util.Observable;
 
 /*
 Copyright (c) 2003-2006,  Pete Sanderson and Kenneth Vollmar

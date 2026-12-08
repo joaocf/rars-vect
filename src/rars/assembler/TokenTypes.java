@@ -5,6 +5,7 @@ import rars.riscv.hardware.ControlAndStatusRegisterFile;
 import rars.riscv.hardware.FloatingPointRegisterFile;
 import rars.riscv.hardware.Register;
 import rars.riscv.hardware.RegisterFile;
+import rars.riscv.hardware.VectorRegisterFile;
 import rars.util.Binary;
 
 	/*
@@ -50,9 +51,11 @@ public enum TokenTypes {
      * of basic assembler.
      **/
     // TODO: merge REGISTER_NUMBER and REGISTER_NAME
-    REGISTER_NAME, REGISTER_NUMBER, FP_REGISTER_NAME, CSR_NAME, ROUNDING_MODE,
+    REGISTER_NAME, REGISTER_NUMBER, FP_REGISTER_NAME, VECTOR_REGISTER_NAME, VECTOR_MASK,
+    VTYPE_SEW, VTYPE_LMUL, VTYPE_TA, VTYPE_MA,
+    CSR_NAME, ROUNDING_MODE,
     IDENTIFIER, LEFT_PAREN, RIGHT_PAREN,
-    INTEGER_5, INTEGER_6, INTEGER_12, INTEGER_12U, INTEGER_20, INTEGER_32, INTEGER_64, REAL_NUMBER,
+    INTEGER_5, INTEGER_5S, INTEGER_6, INTEGER_12, INTEGER_12U, INTEGER_20, INTEGER_32, INTEGER_64, REAL_NUMBER,
     QUOTED_STRING,
     PLUS, MINUS, COLON,
     ERROR, MACRO_PARAMETER,
@@ -116,6 +119,22 @@ public enum TokenTypes {
         if(value.equals("rne") || value.equals("rtz") || value.equals("rdn") || value.equals("rup") || value.equals("rmm") || value.equals("dyn")){
             return TokenTypes.ROUNDING_MODE;
         }
+        if (value.equals("v0.t")) {
+            return TokenTypes.VECTOR_MASK;
+        }
+        if (value.equals("e8") || value.equals("e16") || value.equals("e32") || value.equals("e64")) {
+            return TokenTypes.VTYPE_SEW;
+        }
+        if (value.equals("m1") || value.equals("m2") || value.equals("m4") || value.equals("m8")
+                || value.equals("mf2") || value.equals("mf4") || value.equals("mf8")) {
+            return TokenTypes.VTYPE_LMUL;
+        }
+        if (value.equals("ta") || value.equals("tu")) {
+            return TokenTypes.VTYPE_TA;
+        }
+        if (value.equals("ma") || value.equals("mu")) {
+            return TokenTypes.VTYPE_MA;
+        }
 
         // See if it is a macro parameter
         if (Macro.tokenIsMacroParameter(value, false))
@@ -133,6 +152,9 @@ public enum TokenTypes {
         reg = FloatingPointRegisterFile.getRegister(value);
         if (reg != null)
             return TokenTypes.FP_REGISTER_NAME;
+
+        if (VectorRegisterFile.getRegister(value) != null)
+            return TokenTypes.VECTOR_REGISTER_NAME;
 
         // Little bit of a hack because CSRFile doesn't supoprt getRegister(strinug)
         Register[] regs = ControlAndStatusRegisterFile.getRegisters();
@@ -154,6 +176,9 @@ public enum TokenTypes {
             // shift operands must be in range 0-31
             if (i >= 0 && i <= 31) {
                 return TokenTypes.INTEGER_5;
+            }
+            if (i >= -16 && i < 0) {
+                return TokenTypes.INTEGER_5S;
             }
             if (i >= 0 && i <= 64) {
                 return TokenTypes.INTEGER_6;
@@ -224,7 +249,7 @@ public enum TokenTypes {
      * @return true if type is an integer type, false otherwise.
      **/
     public static boolean isIntegerTokenType(TokenTypes type) {
-        return type == TokenTypes.INTEGER_5 ||  type == TokenTypes.INTEGER_6 || type == TokenTypes.INTEGER_12 ||
+        return type == TokenTypes.INTEGER_5 || type == TokenTypes.INTEGER_5S || type == TokenTypes.INTEGER_6 || type == TokenTypes.INTEGER_12 ||
                 type == TokenTypes.INTEGER_12U || type == TokenTypes.INTEGER_20 || type == TokenTypes.INTEGER_32 ||
                 type == TokenTypes.INTEGER_64;
     }

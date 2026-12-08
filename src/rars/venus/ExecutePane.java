@@ -5,6 +5,7 @@ import rars.Settings;
 import rars.venus.registers.ControlAndStatusWindow;
 import rars.venus.registers.FloatingPointWindow;
 import rars.venus.registers.RegistersWindow;
+import rars.venus.registers.VectorWindow;
 
 import javax.swing.*;
 import java.awt.*;
@@ -47,6 +48,7 @@ public class ExecutePane extends JDesktopPane {
     private RegistersWindow registerValues;
     private FloatingPointWindow fpRegValues;
     private ControlAndStatusWindow csrValues;
+    private VectorWindow vecRegValues;
     private DataSegmentWindow dataSegment;
     private TextSegmentWindow textSegment;
     private LabelsWindow labelValues;
@@ -64,7 +66,8 @@ public class ExecutePane extends JDesktopPane {
      * @param csrRegs window containing the CSR set
      */
 
-    public ExecutePane(VenusUI mainUI, RegistersWindow regs, FloatingPointWindow fpRegs, ControlAndStatusWindow csrRegs) {
+    public ExecutePane(VenusUI mainUI, RegistersWindow regs, FloatingPointWindow fpRegs,
+                       ControlAndStatusWindow csrRegs, VectorWindow vecRegs) {
         this.mainUI = mainUI;
         // Although these are displayed in Data Segment, they apply to all three internal
         // windows within the Execute pane.  So they will be housed here.
@@ -78,6 +81,7 @@ public class ExecutePane extends JDesktopPane {
         registerValues = regs;
         fpRegValues = fpRegs;
         csrValues = csrRegs;
+        vecRegValues = vecRegs;
         textSegment = new TextSegmentWindow();
         dataSegment = new DataSegmentWindow(choosers);
         labelValues = new LabelsWindow();
@@ -162,6 +166,7 @@ public class ExecutePane extends JDesktopPane {
         this.getRegistersWindow().clearWindow();
         this.getFloatingPointWindow().clearWindow();
         this.getControlAndStatusWindow().clearWindow();
+        this.getVectorWindow().clearWindow();
         this.getLabelsWindow().clearWindow();
         // seems to be required, to display cleared Execute tab contents...
         if (mainUI.getMainPane().getSelectedComponent() == this) {
@@ -203,6 +208,10 @@ public class ExecutePane extends JDesktopPane {
      */
     public ControlAndStatusWindow getControlAndStatusWindow() {
         return csrValues;
+    }
+
+    public VectorWindow getVectorWindow() {
+        return vecRegValues;
     }
 
     /**

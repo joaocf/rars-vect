@@ -149,9 +149,9 @@ public class JEditTextArea extends JComponent {
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(
                 new KeyEventDispatcher() {
                     public boolean dispatchKeyEvent(KeyEvent e) {
-                        int modifiers = e.getModifiers();
+                        int modifiers = e.getModifiersEx();
                         if (JEditTextArea.this.isFocusOwner() && e.getKeyCode() == KeyEvent.VK_TAB
-                            && (modifiers == 0 || (modifiers & InputEvent.SHIFT_MASK) != 0)) {
+                            && (modifiers == 0 || (modifiers & InputEvent.SHIFT_DOWN_MASK) != 0)) {
                             processKeyEvent(e);
                             return true;
                         } else {
@@ -509,8 +509,8 @@ public class JEditTextArea extends JComponent {
    /* If syntax coloring is disabled, do simple translation */
         if (tokenMarker == null) {
             lineSegment.count = offset;
-            return x + Utilities.getTabbedTextWidth(lineSegment,
-                    fm, x, painter, 0);
+            return x + (int) Utilities.getTabbedTextWidth(lineSegment,
+                    fm, (float) x, painter, 0);
         }
       /* If syntax coloring is enabled, we have to do this because
       * tokens can vary in width */
@@ -544,12 +544,12 @@ public class JEditTextArea extends JComponent {
 
                 if (offset + segmentOffset < lineSegment.offset + length) {
                     lineSegment.count = offset - (lineSegment.offset - segmentOffset);
-                    return x + Utilities.getTabbedTextWidth(
-                            lineSegment, fm, x, painter, 0);
+                    return x + (int) Utilities.getTabbedTextWidth(
+                            lineSegment, fm, (float) x, painter, 0);
                 } else {
                     lineSegment.count = length;
-                    x += Utilities.getTabbedTextWidth(
-                            lineSegment, fm, x, painter, 0);
+                    x += (int) Utilities.getTabbedTextWidth(
+                            lineSegment, fm, (float) x, painter, 0);
                     lineSegment.offset += length;
                 }
                 tokens = tokens.next;
@@ -1812,8 +1812,8 @@ public class JEditTextArea extends JComponent {
             if (popup != null && popup.isVisible())
                 return;
 
-            setSelectionRectangular((evt.getModifiers()
-                    & InputEvent.CTRL_MASK) != 0);
+            setSelectionRectangular((evt.getModifiersEx()
+                    & InputEvent.CTRL_DOWN_MASK) != 0);
             select(getMarkPosition(), xyToOffset(evt.getX(), evt.getY()));
         }
 
@@ -1858,7 +1858,7 @@ public class JEditTextArea extends JComponent {
             setCaretVisible(true);
             focusedComponent = JEditTextArea.this;
 
-            if ((evt.getModifiers() & InputEvent.BUTTON3_MASK) != 0
+            if ((evt.getModifiersEx() & InputEvent.BUTTON3_DOWN_MASK) != 0
                     && popup != null) {
                 popup.show(painter, evt.getX(), evt.getY());
                 return;
@@ -1889,8 +1889,8 @@ public class JEditTextArea extends JComponent {
 
         private void doSingleClick(MouseEvent evt, int line,
                                    int offset, int dot) {
-            if ((evt.getModifiers() & InputEvent.SHIFT_MASK) != 0) {
-                rectSelect = (evt.getModifiers() & InputEvent.CTRL_MASK) != 0;
+            if ((evt.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) != 0) {
+                rectSelect = (evt.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0;
                 select(getMarkPosition(), dot);
             } else
                 setCaretPosition(dot);
@@ -2259,7 +2259,7 @@ public class JEditTextArea extends JComponent {
                 // The solution, as shown here, is to use invokeLater.
                 final MenuElement[] newPath = new MenuElement[2];
                 newPath[0] = path[0];
-                newPath[1] = (MenuElement) popupMenu.getComponentAtIndex(index);
+                newPath[1] = (MenuElement) popupMenu.getComponent(index);
                 SwingUtilities.invokeLater(
                         new Runnable() {
                             public void run() {

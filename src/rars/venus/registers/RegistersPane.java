@@ -44,6 +44,7 @@ public class RegistersPane extends JTabbedPane {
     private RegistersWindow regsTab;
     private FloatingPointWindow fpTab;
     private ControlAndStatusWindow csrTab;
+    private VectorWindow vecTab;
 
     private VenusUI mainUI;
 
@@ -52,25 +53,29 @@ public class RegistersPane extends JTabbedPane {
      **/
 
     public RegistersPane(VenusUI appFrame, RegistersWindow regs, FloatingPointWindow cop1,
-                         ControlAndStatusWindow cop0) {
+                         ControlAndStatusWindow cop0, VectorWindow vec) {
         super();
         this.mainUI = appFrame;
 
         regsTab = regs;
         fpTab = cop1;
         csrTab = cop0;
+        vecTab = vec;
         regsTab.setVisible(true);
         fpTab.setVisible(true);
         csrTab.setVisible(true);
+        vecTab.setVisible(true);
 
         this.addTab("Registers", regsTab);
         this.addTab("Floating Point", fpTab);
         this.addTab("Control and Status", csrTab);
+        this.addTab("Vector", vecTab);
         this.setForeground(Color.black);
 
         this.setToolTipTextAt(0, "CPU registers");
         this.setToolTipTextAt(1, "Floating point unit registers");
         this.setToolTipTextAt(2, "Control and Status registers");
+        this.setToolTipTextAt(3, "Vector unit registers (v0-v31)");
     }
 
     /**
@@ -98,5 +103,9 @@ public class RegistersPane extends JTabbedPane {
      */
     public ControlAndStatusWindow getControlAndStatusWindow() {
         return csrTab;
+    }
+
+    public VectorWindow getVectorWindow() {
+        return vecTab;
     }
 }

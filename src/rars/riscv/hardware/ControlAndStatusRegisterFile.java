@@ -2,7 +2,7 @@ package rars.riscv.hardware;
 
 import rars.Globals;
 
-import java.util.Observer;
+import rars.util.Observer;
 
 /*
 Copyright (c) 2017-2019,  Benjamin Landers
@@ -70,6 +70,13 @@ public class ControlAndStatusRegisterFile {
                 null, // cycleh
                 null, // timeh
                 null, // instreth
+                new Register("vstart", 0x008, 0),
+                null, // vxsat
+                null, // vxrm
+                new MaskedRegister("vcsr", 0x00F, 0, ~0x7),
+                new ReadOnlyRegister("vl", 0xC20, 0),
+                new ReadOnlyRegister("vtype", 0xC21, 0x80000000),
+                new ReadOnlyRegister("vlenb", 0xC22, VectorRegisterFile.getVlenBytes()),
         };
         tmp[1] = new LinkedRegister("fflags", 0x001, tmp[3], 0x1F);
         tmp[2] = new LinkedRegister("frm", 0x002, tmp[3], 0xE0);
@@ -77,6 +84,8 @@ public class ControlAndStatusRegisterFile {
         tmp[14] = new LinkedRegister("cycleh", 0xC80,tmp[11], 0xFFFFFFFF_00000000L);
         tmp[15] = new LinkedRegister("timeh", 0xC81, tmp[12],0xFFFFFFFF_00000000L);
         tmp[16] = new LinkedRegister("instreth",0xC82, tmp[13],0xFFFFFFFF_00000000L);
+        tmp[18] = new LinkedRegister("vxsat", 0x009, tmp[20], 0x1);
+        tmp[19] = new LinkedRegister("vxrm", 0x00A, tmp[20], 0x6);
         instance = new RegisterBlock('_', tmp); // prefix not used
     }
 

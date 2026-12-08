@@ -131,6 +131,7 @@ public class Program {
     public void setup(ArrayList<String> args, String STDIN){
         RegisterFile.resetRegisters();
         FloatingPointRegisterFile.resetRegisters();
+        rars.riscv.hardware.VectorRegisterFile.resetRegisters();
         ControlAndStatusRegisterFile.resetRegisters();
         InterruptController.reset();
         RegisterFile.initializeProgramCounter(startPC);

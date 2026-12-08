@@ -7,7 +7,9 @@ an effective development environment for people getting started with RISC-V.
 
 ## Features
 
-  - RISC-V IMFDN Base (riscv32 and riscv64)
+  - RISC-V RV32IMFDN + RVV 1.0 (`Zve32x`/`Zve32f`, `ELEN=32`, configurable `VLEN`)
+  - Vector register view (`v0`–`v31`) with selectable element width (`e8`/`e16`/`e32`) and format, plus vector CSRs (`vl`, `vtype`, `vlenb`, `vstart`, `vxsat`, `vxrm`, `vcsr`)
+  - Strict text/code memory protection (self-modifying code is disallowed)
   - Several system calls that match behaviour from MARS or SPIKE.
   - Support for debugging using breakpoints and/or `ebreak`
   - Side by side comparison from pseudo-instruction to machine code with

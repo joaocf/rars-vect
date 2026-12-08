@@ -81,6 +81,7 @@ public class RunResetAction extends GuiAction {
 
         RegisterFile.resetRegisters();
         FloatingPointRegisterFile.resetRegisters();
+        rars.riscv.hardware.VectorRegisterFile.resetRegisters();
         ControlAndStatusRegisterFile.resetRegisters();
         InterruptController.reset();
 
@@ -90,6 +91,8 @@ public class RunResetAction extends GuiAction {
         executePane.getFloatingPointWindow().updateRegisters();
         executePane.getControlAndStatusWindow().clearHighlighting();
         executePane.getControlAndStatusWindow().updateRegisters();
+        executePane.getVectorWindow().clearHighlighting();
+        executePane.getVectorWindow().updateRegisters();
         executePane.getDataSegmentWindow().highlightCellForAddress(Memory.dataBaseAddress);
         executePane.getDataSegmentWindow().clearHighlighting();
         executePane.getTextSegmentWindow().resetModifiedSourceCode();

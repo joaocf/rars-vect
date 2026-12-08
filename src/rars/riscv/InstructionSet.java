@@ -155,8 +155,11 @@ public class InstructionSet {
                     continue;
                 }
                 try {
-                    instructionList.add((BasicInstruction) clas.newInstance());
-                }catch (NullPointerException ne){
+                    instructionList.add((BasicInstruction) clas.getDeclaredConstructor().newInstance());
+                } catch (java.lang.reflect.InvocationTargetException ite) {
+                    if (ite.getCause() instanceof NullPointerException && ite.getCause().toString().contains("rv")) continue;
+                    throw ite;
+                } catch (NullPointerException ne){
                     if (ne.toString().contains("rv"))continue;
                     throw ne;
                 }

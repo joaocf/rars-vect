@@ -77,12 +77,14 @@ public class RunBackstepAction extends GuiAction {
             RegisterFile.addRegistersObserver(executePane.getRegistersWindow());
             ControlAndStatusRegisterFile.addRegistersObserver(executePane.getControlAndStatusWindow());
             FloatingPointRegisterFile.addRegistersObserver(executePane.getFloatingPointWindow());
+            rars.riscv.hardware.VectorRegisterFile.addRegistersObserver(executePane.getVectorWindow());
             Globals.program.getBackStepper().backStep();
             Memory.getInstance().deleteObserver(executePane.getDataSegmentWindow());
             RegisterFile.deleteRegistersObserver(executePane.getRegistersWindow());
             executePane.getRegistersWindow().updateRegisters();
             executePane.getFloatingPointWindow().updateRegisters();
             executePane.getControlAndStatusWindow().updateRegisters();
+            executePane.getVectorWindow().updateRegisters();
             executePane.getDataSegmentWindow().updateValues();
             executePane.getTextSegmentWindow().highlightStepAtPC(); // Argument aded 25 June 2007
             FileStatus.set(FileStatus.RUNNABLE);

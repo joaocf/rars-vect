@@ -19,8 +19,8 @@ import java.awt.event.*;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Observable;
-import java.util.Observer;
+import rars.util.Observable;
+import rars.util.Observer;
 
 /*
 Copyright (c) 2003-2008,  Pete Sanderson and Kenneth Vollmar
@@ -752,6 +752,7 @@ public abstract class AbstractToolAndApplication extends JFrame implements Tool,
             // Moved these three register resets from before the try block to after it.  17-Dec-09 DPS.
             RegisterFile.resetRegisters();
             FloatingPointRegisterFile.resetRegisters();
+            rars.riscv.hardware.VectorRegisterFile.resetRegisters();
             ControlAndStatusRegisterFile.resetRegisters();
             InterruptController.reset();
 

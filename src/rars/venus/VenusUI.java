@@ -9,6 +9,7 @@ import rars.venus.registers.ControlAndStatusWindow;
 import rars.venus.registers.FloatingPointWindow;
 import rars.venus.registers.RegistersPane;
 import rars.venus.registers.RegistersWindow;
+import rars.venus.registers.VectorWindow;
 import rars.venus.run.*;
 import rars.venus.settings.*;
 
@@ -66,6 +67,7 @@ public class VenusUI extends JFrame {
     private RegistersWindow registersTab;
     private FloatingPointWindow fpTab;
     private ControlAndStatusWindow csrTab;
+    private VectorWindow vecTab;
     private MessagesPane messagesPane;
     private JSplitPane splitter, horizonSplitter;
     JPanel north;
@@ -85,7 +87,7 @@ public class VenusUI extends JFrame {
     private JMenuItem runGo, runStep, runBackstep, runReset, runAssemble, runStop, runPause, runClearBreakpoints, runToggleBreakpoints;
     private JCheckBoxMenuItem settingsLabel, settingsPopupInput, settingsValueDisplayBase, settingsAddressDisplayBase,
             settingsExtended, settingsAssembleOnOpen, settingsAssembleAll, settingsAssembleOpen, settingsWarningsAreErrors,
-            settingsStartAtMain, settingsProgramArguments, settingsSelfModifyingCode, settingsRV64, settingsDeriveCurrentWorkingDirectory;
+            settingsStartAtMain, settingsProgramArguments, settingsDeriveCurrentWorkingDirectory;
     private JMenuItem settingsExceptionHandler, settingsEditor, settingsHighlighting, settingsMemoryConfiguration;
     private JMenuItem helpHelp, helpAbout;
 
@@ -110,7 +112,7 @@ public class VenusUI extends JFrame {
             settingsExtendedAction, settingsAssembleOnOpenAction, settingsAssembleOpenAction, settingsAssembleAllAction,
             settingsWarningsAreErrorsAction, settingsStartAtMainAction, settingsProgramArgumentsAction,
             settingsExceptionHandlerAction, settingsEditorAction, settingsHighlightingAction, settingsMemoryConfigurationAction,
-            settingsSelfModifyingCodeAction, settingsRV64Action, settingsDeriveCurrentWorkingDirectoryAction;
+            settingsDeriveCurrentWorkingDirectoryAction;
     private Action helpHelpAction, helpAboutAction;
 
 
@@ -172,12 +174,13 @@ public class VenusUI extends JFrame {
         registersTab = new RegistersWindow();
         fpTab = new FloatingPointWindow();
         csrTab = new ControlAndStatusWindow();
-        registersPane = new RegistersPane(mainUI, registersTab, fpTab, csrTab);
+        vecTab = new VectorWindow();
+        registersPane = new RegistersPane(mainUI, registersTab, fpTab, csrTab, vecTab);
         registersPane.setPreferredSize(registersPanePreferredSize);
 
         //Insets defaultTabInsets = (Insets)UIManager.get("TabbedPane.tabInsets");
         //UIManager.put("TabbedPane.tabInsets", new Insets(1, 1, 1, 1));
-        mainPane = new MainPane(mainUI, editor, registersTab, fpTab, csrTab);
+        mainPane = new MainPane(mainUI, editor, registersTab, fpTab, csrTab, vecTab);
         //UIManager.put("TabbedPane.tabInsets", defaultTabInsets);
 
   
@@ -458,21 +461,6 @@ public class VenusUI extends JFrame {
                     }
                 }
             };
-            settingsSelfModifyingCodeAction = new SettingsAction("Self-modifying code",
-                    "If set, the program can write and branch to both text and data segments.",
-                    Settings.Bool.SELF_MODIFYING_CODE_ENABLED);
-
-            // TODO: review this
-            settingsRV64Action = new SettingsAction("64 bit",
-                    "If set, registers are 64 bits wide and new instructions are available",
-                    Settings.Bool.RV64_ENABLED) {
-                public void handler(boolean value) {
-                    InstructionSet.rv64 = value;
-                    Globals.instructionSet.populate();
-                    registersTab.updateRegisters();
-                    csrTab.updateRegisters();
-                }
-            };
             settingsDeriveCurrentWorkingDirectoryAction = new SettingsAction("Derive current working directory",
                     "If set, the working directory is derived from the main file instead of the RARS executable directory.",
                     Settings.Bool.DERIVE_CURRENT_WORKING_DIRECTORY);
@@ -625,10 +613,6 @@ public class VenusUI extends JFrame {
         mainPane.getExecutePane().getAddressDisplayBaseChooser().setSettingsMenuItem(settingsAddressDisplayBase);
         settingsExtended = new JCheckBoxMenuItem(settingsExtendedAction);
         settingsExtended.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.EXTENDED_ASSEMBLER_ENABLED));
-        settingsSelfModifyingCode = new JCheckBoxMenuItem(settingsSelfModifyingCodeAction);
-        settingsSelfModifyingCode.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.SELF_MODIFYING_CODE_ENABLED));
-        settingsRV64 = new JCheckBoxMenuItem(settingsRV64Action);
-        settingsRV64.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.RV64_ENABLED));
         settingsDeriveCurrentWorkingDirectory = new JCheckBoxMenuItem(settingsDeriveCurrentWorkingDirectoryAction);
         settingsDeriveCurrentWorkingDirectory.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.DERIVE_CURRENT_WORKING_DIRECTORY));
         settingsAssembleOnOpen = new JCheckBoxMenuItem(settingsAssembleOnOpenAction);
@@ -662,8 +646,22 @@ public class VenusUI extends JFrame {
         settings.add(settingsDeriveCurrentWorkingDirectory);
         settings.addSeparator();
         settings.add(settingsExtended);
-        settings.add(settingsSelfModifyingCode);
-        settings.add(settingsRV64);
+
+        JMenu settingsVlenMenu = new JMenu("Vector VLEN");
+        ButtonGroup vlenGroup = new ButtonGroup();
+        int currentVlen = Globals.getSettings().getVectorVlen();
+        rars.riscv.hardware.VectorRegisterFile.setVlen(currentVlen);
+        for (int vlenOption : new int[]{64, 128, 256, 512}) {
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(vlenOption + " bits", vlenOption == currentVlen);
+            item.addActionListener(e -> {
+                Globals.getSettings().setVectorVlen(vlenOption);
+                vecTab.updateRegisters();
+                csrTab.updateRegisters();
+            });
+            vlenGroup.add(item);
+            settingsVlenMenu.add(item);
+        }
+        settings.add(settingsVlenMenu);
         settings.addSeparator();
         settings.add(settingsEditor);
         settings.add(settingsHighlighting);
@@ -1200,6 +1198,6 @@ public class VenusUI extends JFrame {
     }
 
     private KeyStroke makeShortcut(int key) {
-        return KeyStroke.getKeyStroke(key, Toolkit.getDefaultToolkit().getMenuShortcutKeyMask());
+        return KeyStroke.getKeyStroke(key, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
     }
 }

@@ -78,7 +78,7 @@ public class SyscallLoader {
                 if (!AbstractSyscall.class.isAssignableFrom(clas)) {
                     continue;
                 }
-                AbstractSyscall syscall = (AbstractSyscall) clas.newInstance();
+                AbstractSyscall syscall = (AbstractSyscall) clas.getDeclaredConstructor().newInstance();
                 if (syscall.getNumber() == -1) {
                     syscallList.add(syscall);
                 } else {

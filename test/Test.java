@@ -72,7 +72,32 @@ public class Test {
         }
         System.out.println(total);
         checkBinary();
-        checkPsuedo();
+        checkPseudo();
+        checkTextAccessError();
+    }
+
+    public static void checkTextAccessError() {
+        Options opt = new Options();
+        opt.startAtMain = true;
+        opt.maxSteps = 100;
+        Program p = new Program(opt);
+        String[] programs = {
+                "main: la t0, main\n lw t1, 0(t0)\n li a7, 93\n li a0, 0\n ecall",
+                "main: la t0, main\n sw zero, 0(t0)\n li a7, 93\n li a0, 0\n ecall",
+                "main: vsetivli t0, 4, e32, m1, ta, ma\n la t0, main\n vle32.v v1, (t0)\n li a7, 93\n li a0, 0\n ecall"
+        };
+        for (String prog : programs) {
+            try {
+                p.assembleString(prog);
+                p.setup(null, "");
+                p.simulate();
+                System.out.println("Error: text segment access did not fail for: " + prog);
+            } catch (SimulationException expected) {
+                // Expected: LOAD_ACCESS_FAULT / STORE_ACCESS_FAULT
+            } catch (Exception e) {
+                System.out.println("Unexpected error in checkTextAccessError: " + e);
+            }
+        }
     }
     public static String run(String path, Program p){
         int[] errorlines = null;
@@ -165,8 +190,8 @@ public class Test {
                 try {
                     p.assembleString(program);
                     p.setup(null,"");
-                    int word = p.getMemory().getWord(0x400000);
                     ProgramStatement assembled = p.getMemory().getStatement(0x400000);
+                    int word = assembled.getBinaryStatement();
                     ProgramStatement ps = new ProgramStatement(word,0x400000);
                     if (ps.getInstruction() == null) {
                         System.out.println("Error 1 on: " + program);
@@ -180,7 +205,7 @@ public class Test {
 
                     p.assembleString(program);
                     p.setup(null,"");
-                    int word2 = p.getMemory().getWord(0x400000);
+                    int word2 = p.getMemory().getStatement(0x400000).getBinaryStatement();
                     if (word != word2) {
                         System.out.println("Error 3 on: " + program);
                     }
@@ -228,7 +253,7 @@ public class Test {
             }
         }
     }
-    public static void checkPsuedo(){
+    public static void checkPseudo(){
         Options opt = new Options();
         opt.startAtMain = true;
         opt.maxSteps = 500;
@@ -244,8 +269,9 @@ public class Test {
                 try {
                     p.assembleString(program);
                     p.setup(null,"");
-                    int first = p.getMemory().getWord(0x400000);
-                    int second = p.getMemory().getWord(0x400004);
+                    int first = p.getMemory().getStatement(0x400000).getBinaryStatement();
+                    ProgramStatement secondStmt = p.getMemory().getStatement(0x400004);
+                    int second = secondStmt == null ? 0 : secondStmt.getBinaryStatement();
                     ProgramStatement ps = new ProgramStatement(first,0x400000);
                     if (ps.getInstruction() == null) {
                         System.out.println("Error 11 on: " + program);
@@ -255,14 +281,15 @@ public class Test {
                         System.out.println("Error 12 on: " + program);
                         continue;
                     }
-                    if(program.contains("t0") || program.contains("t1") ||program.contains("t2") ||program.contains("f1")) {
+                    if(program.contains("t0") || program.contains("t1") ||program.contains("t2") ||program.contains("f1") ||program.contains("v1")) {
                         // TODO: test that each register individually is meaningful and test every register.
                         // Currently this covers all instructions and is an alert if I made a trivial mistake.
-                        String register_substitute = program.replaceAll("t0", "x0").replaceAll("t1", "x0").replaceAll("t2", "x0").replaceAll("f1", "f0");
+                        String register_substitute = program.replaceAll("t0", "x0").replaceAll("t1", "x0").replaceAll("t2", "x0").replaceAll("f1", "f0").replaceAll("v1", "v0");
                         p.assembleString(register_substitute);
                         p.setup(null, "");
-                        int word1 = p.getMemory().getWord(0x400000);
-                        int word2 = p.getMemory().getWord(0x400004);
+                        int word1 = p.getMemory().getStatement(0x400000).getBinaryStatement();
+                        ProgramStatement word2Stmt = p.getMemory().getStatement(0x400004);
+                        int word2 = word2Stmt == null ? 0 : word2Stmt.getBinaryStatement();
                         if (word1 == first && word2 == second) {
                             System.out.println("Error 13 on: " + program);
                         }

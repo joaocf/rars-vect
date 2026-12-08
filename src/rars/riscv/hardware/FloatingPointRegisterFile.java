@@ -2,7 +2,7 @@ package rars.riscv.hardware;
 
 import rars.Globals;
 
-import java.util.Observer;
+import rars.util.Observer;
 
 /*
 Copyright (c) 2003-2009,  Pete Sanderson and Kenneth Vollmar
