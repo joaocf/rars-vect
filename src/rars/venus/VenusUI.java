@@ -462,7 +462,7 @@ public class VenusUI extends JFrame {
                 }
             };
             settingsDeriveCurrentWorkingDirectoryAction = new SettingsAction("Derive current working directory",
-                    "If set, the working directory is derived from the main file instead of the RARS executable directory.",
+                    "If set, the working directory is derived from the main file instead of the RARS-VECT executable directory.",
                     Settings.Bool.DERIVE_CURRENT_WORKING_DIRECTORY);
 
 

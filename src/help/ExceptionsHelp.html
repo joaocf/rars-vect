@@ -1,9 +1,9 @@
 <html>
-<title>Writing and Using RISC-V exception handlers in RARS
+<title>Writing and Using RISC-V exception handlers in RARS-VECT
 </title>
 <body>
 <center>
-<h3>Writing and Using RISC-V user mode exception handlers in RARS</h3>
+<h3>Writing and Using RISC-V user mode exception handlers in RARS-VECT</h3>
 </center>
 
 <h3>Introduction</h3>
@@ -18,7 +18,7 @@ This can be because the code is incorrect (e.g. load access misaligned) or becau
 (ecall, ebreak, page fault, etc).
 
 Exception handlers allow programs to handle both of these cases. Every trap must be handled immediately either by the
-program, or by RARS. System calls and breakpoints are normally handled by RARS, but other faults are generally handled
+program, or by RARS-VECT. System calls and breakpoints are normally handled by RARS-VECT, but other faults are generally handled
 by printing an error message to the console. The program's exception handler doesn't have to print to console though.
 
 Below is a simple handler which just skips over instructions generating traps:
@@ -66,7 +66,7 @@ And inside the handler, :
         general purpose register contents, then restore them before returning.</li>
 </ul>
 
-<p>The implementation of user-mode exception handlers in RARS is not complete and does not fully conform to the RISC-V
+<p>The implementation of user-mode exception handlers in RARS-VECT is not complete and does not fully conform to the RISC-V
     privilidged specification, but it is based upon that and contributions to make it be more conformant would be appreciated.</p>
 
 <p>For more details, refer to the RISC-V priviledged specification <b>https://riscv.org/specifications/privileged-isa/</b>;

@@ -12,15 +12,15 @@
    ```bash
    ./build-jar.sh
    ```
-   Produces `rars.jar` (gitignored). Compiles with zero `-Xlint:deprecation` warnings.
+   Produces `rars-vect.jar` (gitignored). Compiles with zero `-Xlint:deprecation` warnings.
 4. **Run Tests**:
    ```bash
    ./test.sh
    ```
    Runs 102 `.s` assembly tests (including `test/rvv_phase1.s`, `test/rvv_phase2.s`, `test/rvv_item2.s`) plus `checkBinary()`, `checkPseudo()`, `checkTextAccessError()`, and `checkInstructionTrace()`.
 5. **Run Simulator**:
-   - GUI: `java -jar rars.jar`
-   - Headless CLI: `java -jar rars.jar nc examples/rvv/vec_add.s`
+   - GUI: `java -jar rars-vect.jar`
+   - Headless CLI: `java -jar rars-vect.jar nc examples/rvv/vec_add.s`
 
 ## 2. Implemented Features
 - **RV32 + RVV 1.0 (`Zve32x` / `Zve32f`)**:
@@ -39,5 +39,5 @@
   - Replaced deprecated `java.util.Observable`/`Observer` with `rars.util.Observable`/`Observer` and cleaned up Swing/reflection deprecations.
 
 ## 3. Pending / Next Steps
-- **Visual GUI Check**: All verification on this machine was headless (`./test.sh` and CLI runs). Launch `java -jar rars.jar` in a desktop session to visually inspect `VectorWindow`, `Settings → Fonts...`, `Settings → Instruction Trace...`, and `TextSegmentWindow` copy behavior.
+- **Visual GUI Check**: All verification on this machine was headless (`./test.sh` and CLI runs). Launch `java -jar rars-vect.jar` in a desktop session to visually inspect `VectorWindow`, `Settings → Fonts...`, `Settings → Instruction Trace...`, and `TextSegmentWindow` copy behavior.
 - **Git**: Commit and push any local changes before switching machines (`git status -sb`).

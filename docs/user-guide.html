@@ -306,15 +306,15 @@ a load/store access fault.</li>
 <h2 id="running-the-prebuilt-jar">Running the Prebuilt JAR</h2>
 <ul>
 <li><p><strong>GUI mode</strong>:</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars.jar</span></code></pre></div></li>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars-vect.jar</span></code></pre></div></li>
 <li><p><strong>Headless CLI mode</strong>:</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars.jar nc examples/rvv/vec_add.s</span></code></pre></div></li>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars-vect.jar nc examples/rvv/vec_add.s</span></code></pre></div></li>
 </ul>
 <h2 id="building-and-testing-from-source">Building and Testing from
 Source</h2>
 <div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone https://github.com/joaocf/rars-vect <span class="at">--recursive</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> rars-vect</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">./build-jar.sh</span>    <span class="co"># builds rars.jar</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">./build-jar.sh</span>    <span class="co"># builds rars-vect.jar</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">./test.sh</span>         <span class="co"># runs assembly, binary, pseudo-op, text-access, and trace tests</span></span></code></pre></div>
 <hr />
 <h1 id="using-the-ide">3. Using the IDE</h1>

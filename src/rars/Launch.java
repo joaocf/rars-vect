@@ -236,7 +236,7 @@ public class Launch {
                     public void run() {
                         //Turn off metal's use of bold fonts
                         //UIManager.put("swing.boldMetal", Boolean.FALSE);
-                        new VenusUI("RARS " + Globals.version, filenameList);
+                        new VenusUI("RARS-VECT " + Globals.version, filenameList);
                     }
                 });
     }
@@ -688,7 +688,7 @@ public class Launch {
                 return;
             }
         }
-        out.println("RARS " + Globals.version + "  Copyright " + Globals.copyrightYears + " " + Globals.copyrightHolders + "\n");
+        out.println("RARS-VECT " + Globals.version + "  Copyright " + Globals.copyrightYears + " " + Globals.copyrightHolders + "\n");
     }
 
 

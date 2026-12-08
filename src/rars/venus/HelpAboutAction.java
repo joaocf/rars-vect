@@ -46,9 +46,9 @@ public class HelpAboutAction extends GuiAction {
 
     public void actionPerformed(ActionEvent e) {
         JOptionPane.showMessageDialog(mainUI,
-                "RARS " + Globals.version + "    Copyright " + Globals.copyrightYears + "\n" +
+                "RARS-VECT " + Globals.version + "    Copyright " + Globals.copyrightYears + "\n" +
                         Globals.copyrightHolders + "\n" +
-                        "RARS is the RISC-V Assembler and Runtime Simulator.\n\n" +
+                        "RARS-VECT is a RISC-V Assembler and Runtime Simulator.\n\n" +
                         "This is a fork extended for the RISC-V Vector Extension (RVV 1.0, Zve32x/Zve32f),\n" +
                         "built with Gemini 4.\n\n" +
                         "Toolbar and menu icons are from:\n" +
@@ -56,7 +56,7 @@ public class HelpAboutAction extends GuiAction {
                         "  *  glyFX (www.glyfx.com) Common Toolbar Set,\n" +
                         "  *  KDE-Look (www.kde-look.org) crystalline-blue-0.1,\n" +
                         "  *  Icon-King (www.icon-king.com) Nuvola 1.0.",
-                "About Rars",
+                "About RARS-VECT",
                 JOptionPane.INFORMATION_MESSAGE,
                 new ImageIcon("images/RISC-V.png"));
     }

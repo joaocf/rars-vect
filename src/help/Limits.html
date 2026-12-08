@@ -1,26 +1,26 @@
 <html>
-<title>RARS 1.6 help contents
+<title>RARS-VECT-VECT Help Contents
 </title>
 <body>
 <center>
-<h3>RARS - RISC-V Assembler and Runtime Simulator</h3>
+<h3>RARS-VECT - RISC-V Assembler and Runtime Simulator</h3>
 <h4>Release 1.0</h4>
 <h4>August 2017</h4>
 
 <h4>Operating Requirements</h4>
 </center>
 <p>
-    RARS is written in Java and
+    RARS-VECT is written in Java and
     requires at least Release 1.8 of the Java SE Java Runtime Environment (JRE) to work.
     The graphical IDE is implemented using Swing. It has been tested on Windows 8 and Ubuntu 16;
     it should also work on Windows XP and 7 as well as Mac OS X.
 </p>
 
 <center>
-<h4>Some RARS Assembler and Simulator Limitations</h4>
+<h4>Some RARS-VECT Assembler and Simulator Limitations</h4>
 </center>
 
-RARS aims to assemble RV32IMFN + RVV 1.0 (<code>Zve32x</code>/<code>Zve32f</code>).
+RARS-VECT aims to assemble RV32IMFN + RVV 1.0 (<code>Zve32x</code>/<code>Zve32f</code>).
 
 <p>Limitations and constraints include:
 <ul>
@@ -29,15 +29,15 @@ RARS aims to assemble RV32IMFN + RVV 1.0 (<code>Zve32x</code>/<code>Zve32f</code
 <li>Memory segments (text, data, stack) are limited to 4MB each starting at their
 respective base addresses.</li>
 <li>There is no pipelined mode.</li>
-<li>If you open a file which is a link or shortcut to another file, RARS will <em>not</em>
+<li>If you open a file which is a link or shortcut to another file, RARS-VECT will <em>not</em>
 open the target file.  The file open dialog is implemented using Java Swing's JFileChooser, 
 which does not support links.</li>
 
 <li>Very few configuration changes, besides those in the Settings menu, are saved from one session to the next.
 The editor settings, which include font settings and display of line numbers, are saved.</li>
 
-<li>The IDE will work only with the RARS assembler. It cannot be used
-with any other compiler, assembler, or simulator. The RARS assembler and simulator
+<li>The IDE will work only with the RARS-VECT assembler. It cannot be used
+with any other compiler, assembler, or simulator. The RARS-VECT assembler and simulator
 can be used either through the IDE or from a command prompt.</li>
 
 <li>
@@ -57,7 +57,7 @@ error if the file containing the error is not open at the time of assembly (asse
 
 <li><em>Bug:</em> There appears to be a memory leak in the Editor.  Several different people have independently
 reported the same behavior: severe slowdown in editor response during an extended interactive session.  
-If RARS is exited and restarted, this behavior disappears and the editor responds instantly to actions.</li>
+If RARS-VECT is exited and restarted, this behavior disappears and the editor responds instantly to actions.</li>
 
 </ul>
 </body>

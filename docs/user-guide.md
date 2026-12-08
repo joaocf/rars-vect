@@ -25,18 +25,18 @@
 ## Running the Prebuilt JAR
 - **GUI mode**:
   ```bash
-  java -jar rars.jar
+  java -jar rars-vect.jar
   ```
 - **Headless CLI mode**:
   ```bash
-  java -jar rars.jar nc examples/rvv/vec_add.s
+  java -jar rars-vect.jar nc examples/rvv/vec_add.s
   ```
 
 ## Building and Testing from Source
 ```bash
 git clone https://github.com/joaocf/rars-vect --recursive
 cd rars-vect
-./build-jar.sh    # builds rars.jar
+./build-jar.sh    # builds rars-vect.jar
 ./test.sh         # runs assembly, binary, pseudo-op, text-access, and trace tests
 ```
 

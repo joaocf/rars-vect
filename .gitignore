@@ -5,6 +5,7 @@ out
 # Build products
 build
 rars.jar
+rars-vect.jar
 
 # Eclipse project files
 .classpath

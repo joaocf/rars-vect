@@ -82,12 +82,12 @@ public class HelpHelpAction extends GuiAction {
     public void actionPerformed(ActionEvent e) {
         JTabbedPane tabbedPane = new JTabbedPane();
         tabbedPane.addTab("RISCV", createHelpInfoPanel());
-        tabbedPane.addTab("RARS", createRarsHelpInfoPanel());
+        tabbedPane.addTab("RARS-VECT", createRarsHelpInfoPanel());
         tabbedPane.addTab("License", createCopyrightInfoPanel());
         tabbedPane.addTab("Bugs/Comments", createHTMLHelpPanel("BugReportingHelp.html"));
         tabbedPane.addTab("Acknowledgements", createHTMLHelpPanel("Acknowledgements.html"));
         // Create non-modal dialog. Based on java.sun.com "How to Make Dialogs", DialogDemo.java
-        final JDialog dialog = new JDialog(mainUI, "RARS " + Globals.version + " Help");
+        final JDialog dialog = new JDialog(mainUI, "RARS-VECT " + Globals.version + " Help");
         // assure the dialog goes away if user clicks the X
         dialog.addWindowListener(
                 new WindowAdapter() {

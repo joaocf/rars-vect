@@ -1,5 +1,5 @@
 <html>
-	<title>Macros in RARS</title>
+	<title>Macros in RARS-VECT</title>
 	<body>
 		<h3> Introduction to macros</h3>
 		<p>Patterson and Hennessy define a <b>macro</b> as <i>a pattern-matching and replacement facility 
@@ -15,7 +15,7 @@
 		is called <i>macro expansion.</i>.  They do not require the protocols and execution overhead of procedures.</p>
 		
 		<p>As a simple example, you may want to terminate your program from a number of locations.  If you are running
-		from the RARS IDE, you will use system call 10, <tt>exit</tt>.  The instruction sequence is pretty easy</p>
+		from the RARS-VECT IDE, you will use system call 10, <tt>exit</tt>.  The instruction sequence is pretty easy</p>
 		<pre>
 		li a7, 10
 		ecall		</pre>
@@ -35,7 +35,7 @@
 		ecall		</pre>
 		This is the macro expansion.  The runtime simulator is unaware of macros or macro expansion.</p>
 		
-		<p>If running RARS from the command line, perhaps you want to return a termination value.  This can be done
+		<p>If running RARS-VECT from the command line, perhaps you want to return a termination value.  This can be done
 		with syscall 93, <tt>exit2</tt>, which takes the termination value as an argument.  An equivalent macro,
 		let's call it <tt>terminate</tt>  would be
 		<pre>
@@ -59,7 +59,7 @@
 		This is a textual substitution.  Note that in this example the argument value must be an integer, not a 
 		register name or a label, because the parameter is used as the second operand in the Load Immediate operation.</p>
 		
-		<p>In RARS, a macro is similar to an extended (pseudo) instruction. They are distinguished in that the expansion of
+		<p>In RARS-VECT, a macro is similar to an extended (pseudo) instruction. They are distinguished in that the expansion of
 		extended instructions is supported by an internally-defined specification language and mechanism which can manipulate argument values.
 		The macro facility can only substitute argument values as given, and it uses a separate mechanism from extended instructions. </p>
 		
@@ -118,7 +118,7 @@
 			</li>
 			<li>
 				Macros are a part of the assembler, not the ISA. So the syntax might be different with other assemblers. 
-				For compatibility with the SPIM simulator, <i>SPIM-style macros are also supported in RARS</i>. SPIM-style macros are same as RARS but formal parameters begin with "$" instead of "%".
+				For compatibility with the SPIM simulator, <i>SPIM-style macros are also supported in RARS-VECT</i>. SPIM-style macros are same as RARS-VECT but formal parameters begin with "$" instead of "%".
 			</li>
 		</ul>
 		<h3> Examples</h3>
@@ -176,7 +176,7 @@ myLabel: .asciiz %str
 			</li>
 		</ul>
 <h3>Macro source line numbers</h3>
-<p>For purpose of error messaging and Text Segment display, RARS attempts to display line numbers for both the definition and use of the pertinent
+<p>For purpose of error messaging and Text Segment display, RARS-VECT attempts to display line numbers for both the definition and use of the pertinent
 macro statement.  If an error message shows the line number in the form "<tt>X->Y</tt>" (e.g. "<tt>20->4</tt>"), then <tt>X</tt> is the line number in the expansion
 (use) where the error was detected and <tt>Y</tt> is the line number in the macro definition.  In the Text Segment display
 of source code, the macro definition 
@@ -276,7 +276,7 @@ value:		.word	 13
 
  
 <h3>Acknowledgements</h3>
-<p>All of the RARS macro functionality comes straight from MARS.The MARS macro facility was developed in 2012 by
+<p>All of the RARS-VECT macro functionality comes straight from MARS.The MARS macro facility was developed in 2012 by
 	Mohammad Hossein Sekhavat, sekhavat17@gmail.com, while an engineering student at Sharif University in Tehran.  MARS
 	creators Pete and Ken are incredibly grateful for his contribution!  Pete developed <tt>.eqv</tt> and <tt>.include</tt>
 	at about the same time.</p>

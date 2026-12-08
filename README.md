@@ -1,7 +1,7 @@
-RARS -- RISC-V Assembler and Runtime Simulator
-----------------------------------------------
+RARS-VECT -- RISC-V Assembler and Runtime Simulator (RVV 1.0)
+-----------------------------------------------------------
 
-RARS, the RISC-V Assembler, Simulator, and Runtime, will assemble and simulate
+RARS-VECT (a fork of [RARS](https://github.com/TheThirdOne/rars)) will assemble and simulate
 the execution of RISC-V assembly language programs. Its primary goal is to be
 an effective development environment for people getting started with RISC-V. 
 
@@ -22,13 +22,13 @@ Documentation for supported [instructions](https://github.com/TheThirdOne/rars/w
 
 ## Download
 
-RARS (`rars-vect`, a fork of [TheThirdOne/rars](https://github.com/TheThirdOne/rars) extended for RVV 1.0 and built with Gemini 4) is distributed as an executable jar. You will need at least Java 8 to run it. 
+RARS-VECT (`rars-vect`, a fork of [TheThirdOne/rars](https://github.com/TheThirdOne/rars) extended for RVV 1.0 and built with Gemini 4) is distributed as an executable jar. You will need at least Java 8 to run it. 
 
 Releases can be found on the [releases page](https://github.com/joaocf/rars-vect/releases).
 
 Alternatively, if you wish to make your own jar and/or modify the code, you
 should clone the repo with `git clone https://github.com/joaocf/rars-vect --recursive`.
-Running the script `./build-jar.sh` on a Unix system will build `rars.jar`.
+Running the script `./build-jar.sh` on a Unix system will build `rars-vect.jar`.
 
 ## Screenshot
 

@@ -1,4 +1,4 @@
 #!/bin/bash
-javac -cp rars.jar test/Test.java
-java -cp test:rars.jar Test
+javac -cp rars-vect.jar test/Test.java
+java -cp test:rars-vect.jar Test
 rm test/Test.class

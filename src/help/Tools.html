@@ -1,15 +1,15 @@
 <html>
-<title>RARS 1.6 help contents
+<title>RARS-VECT-VECT Help Contents
 </title>
 <body>
 <center>
-<h3>RARS - RISC-V Assembler and Runtime Simulator</h3>
+<h3>RARS-VECT - RISC-V Assembler and Runtime Simulator</h3>
 <h4>Release 1.0</h4>
 <h4>August 2017</h4>
 <h4>Cool Capability: Plug-in Tools</h4>
 </center>
 
-RARS is capable of running externally-developed software that interacts with an executing
+RARS-VECT is capable of running externally-developed software that interacts with an executing
 program and system resources.
 The requirements for such a program are:
 <ol>
@@ -18,7 +18,7 @@ The requirements for such a program are:
 <li>It compiles cleanly into a ".class" file, stored in the <tt>rars/tools</tt> directory.
 </ol>
 
-RARS will detect all qualifying tools upon startup and include them in
+RARS-VECT will detect all qualifying tools upon startup and include them in
 its Tools menu. 
 When a tool's menu item is selected, an instance of it will be created using its no-argument
 constructor and its <tt>action()</tt> method will be invoked.
@@ -31,13 +31,13 @@ need to be "connected" to the program by clicking a button or will already be co
 the program as you normally would, to initiate tool interaction with the executing program.
 
 <p>The abstract class <tt>rars.tools.AbstractToolAndApplication</tt>
-is included in the RARS distribution to provide
+is included in the RARS-VECT distribution to provide
 a substantial framework for implementing your own Tool.  A subclass that extends it by
 implementing at least its two abstract methods can be run not only from the Tools menu but also
-as a free-standing application that uses the RARS assembler and simulator in the background.
+as a free-standing application that uses the RARS-VECT assembler and simulator in the background.
 
 <p>Several Tools developed by subclassing <tt>AbstractMarsToolAndApplication</tt> are included
-with RARS: an Introduction to Tools, a Data Cache Simulator, a Memory Reference Visualizer, and
+with RARS-VECT: an Introduction to Tools, a Data Cache Simulator, a Memory Reference Visualizer, and
 a Floating Point tool.  The last one is quite useful even when not connected to a program
 because it displays binary, hexadecimal and decimal representations for a 32 bit floating point
 value; when any of them is modified the other two are updated as well.
