@@ -43,6 +43,7 @@ public class Program {
 
     private Options set;
     private RISCVprogram code;
+    private ArrayList<RISCVprogram> assembledPrograms;
     private SystemIO.Data fds;
     private ByteArrayOutputStream stdout, stderr;
     private Memory assembled, simulation;
@@ -104,6 +105,7 @@ public class Program {
     }
 
     private ErrorList assemble(ArrayList<RISCVprogram> programs) throws AssemblyException {
+        this.assembledPrograms = programs;
         Memory temp = Memory.swapInstance(assembled); // Assembling changes memory so we need to swap to capture that.
         ErrorList warnings = null;
         AssemblyException e = null;
@@ -259,5 +261,13 @@ public class Program {
      */
     public Memory getMemory(){
         return simulation;
+    }
+
+    public ArrayList<RISCVprogram> getAssembledPrograms() {
+        return assembledPrograms;
+    }
+
+    public int getStartPC() {
+        return startPC;
     }
 }

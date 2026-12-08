@@ -7,6 +7,7 @@ import rars.riscv.dump.DumpFormatLoader;
 import rars.riscv.hardware.*;
 import rars.simulator.ProgramArgumentList;
 import rars.simulator.Simulator;
+import rars.util.AssemblyListing;
 import rars.util.Binary;
 import rars.util.FilenameFinder;
 import rars.util.MemoryDump;
@@ -116,6 +117,7 @@ public class Launch {
     private int displayFormat;
     private boolean verbose;  // display register name or address along with contents
     private boolean assembleProject; // assemble only the given file or all files in its directory
+    private boolean printListing;    // print assembled code, symbol table, and segment summary
     private boolean countInstructions; // Whether to count and report number of instructions executed
     private static final String rangeSeparator = "-";
     private static final int memoryWordsPerLine = 4; // display 4 memory words, tab separated, per line
@@ -144,6 +146,7 @@ public class Launch {
         displayFormat = HEXADECIMAL;
         verbose = true;
         assembleProject = false;
+        printListing = false;
         countInstructions = false;
         instructionCount = 0;
         assembleErrorExitCode = 0;
@@ -341,6 +344,11 @@ public class Launch {
                 simulate = false;
                 continue;
             }
+            if (args[i].toLowerCase().equals("lst") || args[i].toLowerCase().equals("list")) {
+                printListing = true;
+                simulate = false;
+                continue;
+            }
             if (args[i].toLowerCase().equals("ad") ||
                     args[i].toLowerCase().equals("da")) {
                 Globals.debug = true;
@@ -498,6 +506,9 @@ public class Launch {
         }
         // Setup for program simulation even if just assembling to prepare memory dumps
         program.setup(programArgumentList,null);
+        if (printListing) {
+            printAssemblyListing(program);
+        }
         if (simulate) {
             if (Globals.debug) {
                 out.println("--------  SIMULATION BEGINS  -----------");
@@ -530,6 +541,10 @@ public class Launch {
             out.println("\n--------  ALL PROCESSING COMPLETE  -----------");
         }
         return program;
+    }
+
+    private void printAssemblyListing(Program program) {
+        AssemblyListing.write(out, program.getAssembledPrograms(), program.getStartPC(), program.getMemory());
     }
 
 
@@ -730,6 +745,7 @@ public class Launch {
         out.println("      h  -- display this help.  Use by itself with no filename.");
         out.println("    hex  -- display memory or register contents in hexadecimal (default)");
         out.println("     ic  -- display count of basic instructions 'executed'");
+        out.println("    lst  -- assemble only and print listing (code, symbols, data segment); alias: list");
         out.println("     mc <config>  -- set memory configuration.  Argument <config> is");
         out.println("            case-sensitive and possible values are: Default for the default");
         out.println("            32-bit address space, CompactDataAtZero for a 32KB memory with");

@@ -4,7 +4,9 @@ import rars.Globals;
 import rars.Settings;
 import rars.riscv.InstructionSet;
 import rars.riscv.dump.DumpFormatLoader;
+import rars.riscv.hardware.RegisterFile;
 import rars.simulator.Simulator;
+import rars.util.AssemblyListing;
 import rars.venus.registers.ControlAndStatusWindow;
 import rars.venus.registers.FloatingPointWindow;
 import rars.venus.registers.RegistersPane;
@@ -20,6 +22,8 @@ import javax.swing.event.MenuListener;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -90,7 +94,7 @@ public class VenusUI extends JFrame {
     private JMenu file, run, window, help, edit, settings;
     private JMenu fileOpenRecent;
     private JMenuItem fileNew, fileOpen, fileClose, fileCloseAll, fileSave, fileSaveAs, fileSaveAll, fileDumpMemory,
-            fileSaveState, fileRestoreState, fileResetLayout, fileExit;
+            fileSaveListing, fileSaveState, fileRestoreState, fileResetLayout, fileExit;
     private JMenuItem editUndo, editRedo, editCut, editCopy, editPaste, editFindReplace, editSelectAll;
     private JMenuItem runGo, runStep, runBackstep, runReset, runAssemble, runStop, runPause, runClearBreakpoints, runToggleBreakpoints;
     private JCheckBoxMenuItem settingsLabel, settingsPopupInput, settingsValueDisplayBase, settingsAddressDisplayBase,
@@ -110,7 +114,7 @@ public class VenusUI extends JFrame {
     // technique because it relates the button and menu item so closely
 
     private Action fileNewAction, fileOpenAction, fileCloseAction, fileCloseAllAction, fileSaveAction;
-    private Action fileSaveAsAction, fileSaveAllAction, fileDumpMemoryAction,
+    private Action fileSaveAsAction, fileSaveAllAction, fileDumpMemoryAction, fileSaveListingAction,
             fileSaveStateAction, fileRestoreStateAction, fileResetLayoutAction, fileExitAction;
     private Action editUndoAction;
     private Action editRedoAction;
@@ -319,6 +323,12 @@ public class VenusUI extends JFrame {
             fileDumpMemoryAction = new FileDumpMemoryAction("Dump Memory ...", loadIcon("Dump22.png"),
                     "Dump machine code or data in an available format", KeyEvent.VK_D, makeShortcut(KeyEvent.VK_D),
                     mainUI);
+            fileSaveListingAction = new GuiAction("Save Assembly Listing ...", null,
+                    "Save assembled code, symbol tables, and data segment to a listing file", KeyEvent.VK_L, null) {
+                public void actionPerformed(ActionEvent e) {
+                    saveAssemblyListing();
+                }
+            };
             fileSaveStateAction = new GuiAction("Save App State", null,
                     "Save window arrangement, format choices, and open working files", null, null) {
                 public void actionPerformed(ActionEvent e) {
@@ -590,6 +600,8 @@ public class VenusUI extends JFrame {
         fileSaveAll.setIcon(loadIcon("MyBlank16.gif"));
         fileDumpMemory = new JMenuItem(fileDumpMemoryAction);
         fileDumpMemory.setIcon(loadIcon("Dump16.png"));
+        fileSaveListing = new JMenuItem(fileSaveListingAction);
+        fileSaveListing.setIcon(loadIcon("MyBlank16.gif"));
         fileSaveState = new JMenuItem(fileSaveStateAction);
         fileSaveState.setIcon(loadIcon("MyBlank16.gif"));
         fileRestoreState = new JMenuItem(fileRestoreStateAction);
@@ -610,6 +622,7 @@ public class VenusUI extends JFrame {
         if (DumpFormatLoader.getDumpFormats().size() > 0) {
             file.add(fileDumpMemory);
         }
+        file.add(fileSaveListing);
         file.addSeparator();
         file.add(fileSaveState);
         file.add(fileRestoreState);
@@ -902,6 +915,7 @@ public class VenusUI extends JFrame {
         fileSaveAsAction.setEnabled(false);
         fileSaveAllAction.setEnabled(false);
         fileDumpMemoryAction.setEnabled(false);
+        fileSaveListingAction.setEnabled(false);
         fileExitAction.setEnabled(true);
         editUndoAction.setEnabled(false);
         editRedoAction.setEnabled(false);
@@ -938,6 +952,7 @@ public class VenusUI extends JFrame {
         fileSaveAsAction.setEnabled(true);
         fileSaveAllAction.setEnabled(true);
         fileDumpMemoryAction.setEnabled(false);
+        fileSaveListingAction.setEnabled(false);
         fileExitAction.setEnabled(true);
         editCutAction.setEnabled(true);
         editCopyAction.setEnabled(true);
@@ -974,6 +989,7 @@ public class VenusUI extends JFrame {
         fileSaveAsAction.setEnabled(true);
         fileSaveAllAction.setEnabled(true);
         fileDumpMemoryAction.setEnabled(false);
+        fileSaveListingAction.setEnabled(false);
         fileExitAction.setEnabled(true);
         editCutAction.setEnabled(true);
         editCopyAction.setEnabled(true);
@@ -1007,6 +1023,7 @@ public class VenusUI extends JFrame {
         fileSaveAsAction.setEnabled(true);
         fileSaveAllAction.setEnabled(true);
         fileDumpMemoryAction.setEnabled(false);
+        fileSaveListingAction.setEnabled(false);
         fileExitAction.setEnabled(true);
         editCutAction.setEnabled(true);
         editCopyAction.setEnabled(true);
@@ -1040,6 +1057,7 @@ public class VenusUI extends JFrame {
         fileSaveAsAction.setEnabled(true);
         fileSaveAllAction.setEnabled(true);
         fileDumpMemoryAction.setEnabled(true);
+        fileSaveListingAction.setEnabled(true);
         fileExitAction.setEnabled(true);
         editCutAction.setEnabled(true);
         editCopyAction.setEnabled(true);
@@ -1073,6 +1091,7 @@ public class VenusUI extends JFrame {
         fileSaveAsAction.setEnabled(false);
         fileSaveAllAction.setEnabled(false);
         fileDumpMemoryAction.setEnabled(false);
+        fileSaveListingAction.setEnabled(false);
         fileExitAction.setEnabled(false);
         editCutAction.setEnabled(false);
         editCopyAction.setEnabled(false);
@@ -1106,6 +1125,7 @@ public class VenusUI extends JFrame {
         fileSaveAsAction.setEnabled(true);
         fileSaveAllAction.setEnabled(true);
         fileDumpMemoryAction.setEnabled(true);
+        fileSaveListingAction.setEnabled(true);
         fileExitAction.setEnabled(true);
         editCutAction.setEnabled(true);
         editCopyAction.setEnabled(true);
@@ -1228,6 +1248,54 @@ public class VenusUI extends JFrame {
     public void syncLabelWindowMenu(boolean visible) {
         if (settingsLabel != null) {
             settingsLabel.setSelected(visible);
+        }
+    }
+
+    private void saveAssemblyListing() {
+        ArrayList<rars.RISCVprogram> programs = RunAssembleAction.getProgramsToAssemble();
+        if (programs == null || programs.isEmpty()) {
+            JOptionPane.showMessageDialog(mainUI,
+                    "Please assemble a program first.",
+                    "Save Assembly Listing",
+                    JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        EditPane activePane = mainPane.getEditPane();
+        String initialDir = editor.getCurrentSaveDirectory();
+        String defaultName = "listing.lst";
+        if (activePane != null && !activePane.isNew() && activePane.getPathname() != null) {
+            File src = new File(activePane.getPathname());
+            if (src.getParent() != null) {
+                initialDir = src.getParent();
+            }
+            String name = src.getName();
+            int dot = name.lastIndexOf('.');
+            defaultName = (dot > 0 ? name.substring(0, dot) : name) + ".lst";
+        }
+        JFileChooser chooser = new JFileChooser(initialDir);
+        chooser.setDialogTitle("Save Assembly Listing");
+        chooser.setSelectedFile(new File(initialDir, defaultName));
+        if (chooser.showSaveDialog(mainUI) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        File target = chooser.getSelectedFile();
+        if (target.exists()) {
+            int overwrite = JOptionPane.showConfirmDialog(mainUI,
+                    "File " + target.getName() + " already exists. Do you wish to overwrite it?",
+                    "Overwrite existing file?",
+                    JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (overwrite != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+        try (PrintStream ps = new PrintStream(new FileOutputStream(target))) {
+            AssemblyListing.write(ps, programs, RegisterFile.getInitialProgramCounter(), Globals.memory);
+            messagesPane.postMessage("Assembly listing saved to " + target.getPath() + "\n");
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(mainUI,
+                    "Failed to save assembly listing:\n" + ex.getMessage(),
+                    "Save Assembly Listing",
+                    JOptionPane.ERROR_MESSAGE);
         }
     }
 
