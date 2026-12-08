@@ -1,49 +1,47 @@
-RARS-VECT -- RISC-V Assembler and Runtime Simulator (RVV 1.0)
------------------------------------------------------------
+RARS-VECT 1.0 -- RISC-V Assembler and Runtime Simulator (RVV 1.0)
+---------------------------------------------------------------
 
-RARS-VECT (a fork of [RARS](https://github.com/TheThirdOne/rars)) will assemble and simulate
-the execution of RISC-V assembly language programs. Its primary goal is to be
-an effective development environment for people getting started with RISC-V. 
+**RARS-VECT 1.0** is a fork of **RARS 1.6** extended with support for the **RISC-V Vector Extension (RVV 1.0, `Zve32x`/`Zve32f`)** on RV32, along with GUI, debugging, and tracing enhancements. Built with Gemini 4.
 
 ## Features
 
-  - RISC-V RV32IMFDN + RVV 1.0 (`Zve32x`/`Zve32f`, `ELEN=32`, configurable `VLEN`)
-  - Vector register view (`v0`–`v31`) with selectable element width (`e8`/`e16`/`e32`) and format, plus vector CSRs (`vl`, `vtype`, `vlenb`, `vstart`, `vxsat`, `vxrm`, `vcsr`)
-  - Strict text/code memory protection (self-modifying code is disallowed)
-  - Several system calls that match behaviour from MARS or SPIKE.
-  - Support for debugging using breakpoints and/or `ebreak`
-  - Side by side comparison from pseudo-instruction to machine code with
-    intermediate steps
-  - Multifile assembly using either files open or a directory
+  - **RISC-V RV32IMFDN + RVV 1.0 (`Zve32x`/`Zve32f`)**: 32-bit scalar + single-precision/double-precision FP + 32-bit vector (`ELEN = 32`, configurable `VLEN` of `64`, `128`, `256`, or `512` bits).
+  - **Vector Register & CSR Views**: Dedicated **Vector** tab (`v0`–`v31`) with selectable element width (`Auto`, `e8`, `e16`, `e32`) and format (`Hex`, `Signed`, `Unsigned`, `Float`), plus vector CSRs (`vl`, `vtype`, `vlenb`, `vstart`, `vxsat`, `vxrm`, `vcsr`).
+  - **GUI & Table Enhancements**:
+    - Resizable columns across all Execute and Register tables with automatic header-width sizing.
+    - Row, cell, and whole-column selection with `Ctrl/Cmd+C` and right-click **Copy Column / Copy Selected / Copy All**.
+    - Per-category font family, style, and size configuration under **Settings → Fonts...**.
+  - **Execution Trace**: Bounded instruction execution log (**Settings → Instruction Trace...** and **Trace** tab) with configurable max entries and an optional **Log only memory accesses** mode.
+  - **Text Memory Protection**: Self-modifying code is disallowed; data reads/writes to `.text` raise a load/store access fault.
+  - **Debugging & Assembly**: Breakpoints, `ebreak`, forward/backward stepping (`BackStep`), side-by-side pseudo-instruction expansion, multifile assembly, and MARS/Spike-compatible syscalls.
 
-## Documentation
+## Documentation & Examples
 
-Documentation for supported [instructions](https://github.com/TheThirdOne/rars/wiki/Supported-Instructions), [system calls](https://github.com/TheThirdOne/rars/wiki/Environment-Calls), [assembler directives](https://github.com/TheThirdOne/rars/wiki/Assembler-Directives) and more can be found on the [wiki](https://github.com/TheThirdOne/rars/wiki). Documentation included in the download can be accessed via the help menu. 
+  - **User Guide**: [docs/user-guide.md](docs/user-guide.md) | [docs/user-guide.html](docs/user-guide.html) | [docs/user-guide.pdf](docs/user-guide.pdf)
+  - **RVV Examples**: [examples/rvv/](examples/rvv/) (`vec_add.s`, `vec_saxpy.s`, `vec_dot_product.s`, `vec_masked_clamp.s`)
+  - **In-App Help**: Accessible via **Help → Help...** inside the IDE.
 
-## Download
+## Download & Build
 
-RARS-VECT (`rars-vect`, a fork of [TheThirdOne/rars](https://github.com/TheThirdOne/rars) extended for RVV 1.0 and built with Gemini 4) is distributed as an executable jar. You will need at least Java 8 to run it. 
+RARS-VECT 1.0 is distributed as an executable JAR (`rars-vect.jar`) and requires Java 8 or newer.
 
-Releases can be found on the [releases page](https://github.com/joaocf/rars-vect/releases).
+  - **Releases**: [https://github.com/joaocf/rars-vect/releases](https://github.com/joaocf/rars-vect/releases)
+  - **Run GUI**: `java -jar rars-vect.jar`
+  - **Run CLI**: `java -jar rars-vect.jar nc examples/rvv/vec_add.s`
 
-Alternatively, if you wish to make your own jar and/or modify the code, you
-should clone the repo with `git clone https://github.com/joaocf/rars-vect --recursive`.
-Running the script `./build-jar.sh` on a Unix system will build `rars-vect.jar`.
+To build and test from source:
 
-## Screenshot
+```bash
+git clone https://github.com/joaocf/rars-vect --recursive
+cd rars-vect
+./build-jar.sh    # builds rars-vect.jar
+./test.sh         # runs assembly, binary, pseudo-op, text-access, and trace tests
+```
 
-![Screenshot of sample program](screenshot.png)
+## Copyright & License
 
-## Changes from MARS 4.5
+RARS-VECT 1.0 is a fork of RARS 1.6, distributed under the MIT License ([License.txt](License.txt)).
 
-RARS was built on MARS 4.5 and owes a lot to the development of MARS; its
-important to note what are new developments and what come straight from MARS.
-Besides moving from supporting MIPS to RISC-V and the associated small changes,
-there are several general changes worth noting.
-
-  - Instructions can now be hot-loaded like Tools. If you want to support an additional extension to the RISC-V instruction set. the .class files just need to be added to the right folder
-  - ScreenMagnifier, MARS Bot, Intro to Tools, Scavenger Hunt, and MARS Xray were removed from the included tools. ScreenMagnifier, MARS Bot, Intro to Tools, and Scavenger Hunt were removed because they provide little benefit. And MARS Xray was removed because it is not set up to work with RISC-V, however if someone ports it, it could be merged in.
-  - Removed delayed branching
-  - Removed the print feature
-  - Added a testing framework to verify compatibility with the RISC-V specification
-  - Significant internal restructuring and refactoring.
+  - **RARS-VECT 1.0**: Copyright (c) 2026 joaocf
+  - **Original RARS 1.6**: Copyright (c) 2017-2023 Benjamin Landers
+  - **Original MARS**: Copyright (c) 2003-2013 Pete Sanderson and Kenneth Vollmar
