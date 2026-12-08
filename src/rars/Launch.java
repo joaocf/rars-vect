@@ -688,7 +688,7 @@ public class Launch {
                 return;
             }
         }
-        out.println("RARS-VECT " + Globals.version + "  Copyright " + Globals.copyrightYears + " " + Globals.copyrightHolders + "\n");
+        out.println("RARS-VECT " + Globals.version + " (fork of RARS 1.6)  Copyright " + Globals.copyrightYears + " " + Globals.copyrightHolders + "\n");
     }
 
 

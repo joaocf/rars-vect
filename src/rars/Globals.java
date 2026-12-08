@@ -100,7 +100,7 @@ public class Globals {
     /**
      * The current version number. Can't wait for "initialize()" call to get it.
      */
-    public static final String version = "1.6";
+    public static final String version = "1.0";
     /**
      * List of accepted file extensions for RISCV assembly source files.
      */
@@ -141,11 +141,11 @@ public class Globals {
     public static boolean runSpeedPanelExists = false;
 
     private static String getCopyrightYears() {
-        return "2003-2019";
+        return "2026";
     }
 
     private static String getCopyrightHolders() {
-        return "Pete Sanderson and Kenneth Vollmar";
+        return "joaocf (original RARS 1.6 by Benjamin Landers; MARS by Pete Sanderson and Kenneth Vollmar)";
     }
 
     public static void setGui(VenusUI g) {

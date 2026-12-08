@@ -46,11 +46,13 @@ public class HelpAboutAction extends GuiAction {
 
     public void actionPerformed(ActionEvent e) {
         JOptionPane.showMessageDialog(mainUI,
-                "RARS-VECT " + Globals.version + "    Copyright " + Globals.copyrightYears + "\n" +
-                        Globals.copyrightHolders + "\n" +
-                        "RARS-VECT is a RISC-V Assembler and Runtime Simulator.\n\n" +
-                        "This is a fork extended for the RISC-V Vector Extension (RVV 1.0, Zve32x/Zve32f),\n" +
-                        "built with Gemini 4.\n\n" +
+                "RARS-VECT " + Globals.version + "\n" +
+                        "RARS-VECT 1.0 is a fork of RARS 1.6 extended for the RISC-V Vector Extension\n" +
+                        "(RVV 1.0, Zve32x/Zve32f), built with Gemini 4.\n\n" +
+                        "Copyright (c) 2026 joaocf (RARS-VECT)\n" +
+                        "Original RARS/MARS copyright holders:\n" +
+                        "  * Copyright (c) 2017-2023 Benjamin Landers (RARS 1.6)\n" +
+                        "  * Copyright (c) 2003-2013 Pete Sanderson and Kenneth Vollmar (MARS)\n\n" +
                         "Toolbar and menu icons are from:\n" +
                         "  *  Tango Desktop Project (tango.freedesktop.org),\n" +
                         "  *  glyFX (www.glyfx.com) Common Toolbar Set,\n" +
