@@ -82,6 +82,7 @@ public class RunResetAction extends GuiAction {
         RegisterFile.resetRegisters();
         FloatingPointRegisterFile.resetRegisters();
         rars.riscv.hardware.VectorRegisterFile.resetRegisters();
+        rars.simulator.InstructionTrace.getInstance().clear();
         ControlAndStatusRegisterFile.resetRegisters();
         InterruptController.reset();
 

@@ -88,7 +88,7 @@ public class VenusUI extends JFrame {
     private JCheckBoxMenuItem settingsLabel, settingsPopupInput, settingsValueDisplayBase, settingsAddressDisplayBase,
             settingsExtended, settingsAssembleOnOpen, settingsAssembleAll, settingsAssembleOpen, settingsWarningsAreErrors,
             settingsStartAtMain, settingsProgramArguments, settingsDeriveCurrentWorkingDirectory;
-    private JMenuItem settingsExceptionHandler, settingsEditor, settingsFonts, settingsHighlighting, settingsMemoryConfiguration;
+    private JMenuItem settingsExceptionHandler, settingsEditor, settingsFonts, settingsHighlighting, settingsMemoryConfiguration, settingsTrace;
     private JMenuItem helpHelp, helpAbout;
 
     // components of the toolbar
@@ -111,7 +111,7 @@ public class VenusUI extends JFrame {
     private Action settingsLabelAction, settingsPopupInputAction, settingsValueDisplayBaseAction, settingsAddressDisplayBaseAction,
             settingsExtendedAction, settingsAssembleOnOpenAction, settingsAssembleOpenAction, settingsAssembleAllAction,
             settingsWarningsAreErrorsAction, settingsStartAtMainAction, settingsProgramArgumentsAction,
-            settingsExceptionHandlerAction, settingsEditorAction, settingsFontsAction, settingsHighlightingAction, settingsMemoryConfigurationAction,
+            settingsExceptionHandlerAction, settingsEditorAction, settingsFontsAction, settingsHighlightingAction, settingsMemoryConfigurationAction, settingsTraceAction,
             settingsDeriveCurrentWorkingDirectoryAction;
     private Action helpHelpAction, helpAboutAction;
 
@@ -472,6 +472,9 @@ public class VenusUI extends JFrame {
             settingsFontsAction = new SettingsFontsAction("Fonts...", null,
                     "Configure fonts and sizes for editor, tables, registers, and console.", null, null
             );
+            settingsTraceAction = new SettingsTraceAction("Instruction Trace...", null,
+                    "Enable instruction execution trace logging and set maximum trace size.", null, null
+            );
             settingsHighlightingAction = new SettingsHighlightingAction("Highlighting...", null,
                     "View and modify Execute Tab highlighting colors", null, null
             );
@@ -632,6 +635,7 @@ public class VenusUI extends JFrame {
         settingsProgramArguments.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.PROGRAM_ARGUMENTS));
         settingsEditor = new JMenuItem(settingsEditorAction);
         settingsFonts = new JMenuItem(settingsFontsAction);
+        settingsTrace = new JMenuItem(settingsTraceAction);
         settingsHighlighting = new JMenuItem(settingsHighlightingAction);
         settingsExceptionHandler = new JMenuItem(settingsExceptionHandlerAction);
         settingsMemoryConfiguration = new JMenuItem(settingsMemoryConfigurationAction);
@@ -672,6 +676,7 @@ public class VenusUI extends JFrame {
         settings.add(settingsHighlighting);
         settings.add(settingsExceptionHandler);
         settings.add(settingsMemoryConfiguration);
+        settings.add(settingsTrace);
 
         helpHelp = new JMenuItem(helpHelpAction);
         helpHelp.setIcon(loadIcon("Help16.png"));//"Help16.gif"));

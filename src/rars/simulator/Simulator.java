@@ -242,6 +242,9 @@ public class Simulator extends Observable {
             this.constructReturnReason = reason;
             SystemIO.flush(true);
             if (done) SystemIO.resetFiles(); // close any files opened in the process of simulating
+            if (Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_ENABLED)) {
+                InstructionTrace.getInstance().notifyUpdated();
+            }
             Simulator.getInstance().notifyObserversOfExecution(new SimulatorNotice(SimulatorNotice.SIMULATOR_STOP,
                     maxSteps, (Globals.getGui() != null || Globals.runSpeedPanelExists)?RunSpeedPanel.getInstance().getRunSpeed():RunSpeedPanel.UNLIMITED_SPEED,
                     pc, reason, pe, done));
@@ -481,7 +484,17 @@ public class Simulator extends Observable {
                                     SimulationException.ILLEGAL_INSTRUCTION);
                         }
                         // THIS IS WHERE THE INSTRUCTION EXECUTION IS ACTUALLY SIMULATED!
-                        instruction.simulate(statement);
+                        boolean traceEnabled = Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_ENABLED);
+                        boolean traceMemOnly = traceEnabled && Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_MEMORY_ONLY);
+                        InstructionTrace.getInstance().setActive(traceMemOnly);
+                        try {
+                            instruction.simulate(statement);
+                        } finally {
+                            InstructionTrace.getInstance().setActive(false);
+                        }
+                        if (traceEnabled && !traceMemOnly) {
+                            InstructionTrace.getInstance().record(pc, statement);
+                        }
 
                         // IF statement added 7/26/06 (explanation above)
                         if (Globals.getSettings().getBackSteppingEnabled()) {

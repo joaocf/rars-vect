@@ -74,6 +74,47 @@ public class Test {
         checkBinary();
         checkPseudo();
         checkTextAccessError();
+        checkInstructionTrace();
+    }
+
+    public static void checkInstructionTrace() {
+        boolean prevEnabled = Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_ENABLED);
+        boolean prevMemOnly = Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_MEMORY_ONLY);
+        int prevMax = Globals.getSettings().getTraceMaxLines();
+        try {
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_ENABLED, true);
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_MEMORY_ONLY, false);
+            Globals.getSettings().setTraceMaxLines(3);
+            Options opt = new Options();
+            opt.startAtMain = true;
+            opt.maxSteps = 100;
+            Program p = new Program(opt);
+            p.assembleString("main: li t0, 1\n li t1, 2\n add t2, t0, t1\n li a7, 93\n li a0, 42\n ecall");
+            p.setup(null, "");
+            p.simulate();
+            rars.simulator.InstructionTrace trace = rars.simulator.InstructionTrace.getInstance();
+            if (trace.getEntryCount() != 3 || trace.getTotalCount() < 5 || trace.getDroppedCount() != trace.getTotalCount() - 3) {
+                System.out.println("Error in checkInstructionTrace: count=" + trace.getEntryCount()
+                        + " total=" + trace.getTotalCount() + " dropped=" + trace.getDroppedCount());
+            }
+
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_MEMORY_ONLY, true);
+            Globals.getSettings().setTraceMaxLines(100);
+            p.assembleString(".data\nx: .word 7\n.text\nmain: la t0, x\n lw t1, 0(t0)\n sw t1, 0(t0)\n li a7, 93\n li a0, 42\n ecall");
+            p.setup(null, "");
+            p.simulate();
+            String memText = trace.getTraceText();
+            if (trace.getEntryCount() != 2 || !memText.contains("READ") || !memText.contains("WRITE")) {
+                System.out.println("Error in checkInstructionTrace (memory-only): count=" + trace.getEntryCount() + "\n" + memText);
+            }
+        } catch (Exception e) {
+            System.out.println("Unexpected error in checkInstructionTrace: " + e);
+        } finally {
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_ENABLED, prevEnabled);
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_MEMORY_ONLY, prevMemOnly);
+            Globals.getSettings().setTraceMaxLines(prevMax);
+            rars.simulator.InstructionTrace.getInstance().clear();
+        }
     }
 
     public static void checkTextAccessError() {

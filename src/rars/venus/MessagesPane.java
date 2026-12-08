@@ -53,8 +53,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  **/
 
 public class MessagesPane extends JTabbedPane {
-    JTextArea assemble, run;
-    private JPanel assembleTab, runTab;
+    JTextArea assemble, run, trace;
+    private JPanel assembleTab, runTab, traceTab;
     // These constants are designed to keep scrolled contents of the
     // two message areas from becoming overwhelmingly large (which
     // seems to slow things down as new text is appended).  Once it
@@ -73,8 +73,10 @@ public class MessagesPane extends JTabbedPane {
         this.setMinimumSize(new Dimension(0, 0));
         assemble = new JTextArea();
         run = new JTextArea();
+        trace = new JTextArea();
         assemble.setEditable(false);
         run.setEditable(false);
+        trace.setEditable(false);
         // Set both text areas to mono font.  For assemble
         // pane, will make messages more readable.  For run
         // pane, will allow properly aligned "text graphics"
@@ -82,11 +84,18 @@ public class MessagesPane extends JTabbedPane {
         Font monoFont = Globals.getSettings().getFontByPosition(rars.Settings.MESSAGES_FONT);
         assemble.setFont(monoFont);
         run.setFont(monoFont);
+        trace.setFont(monoFont);
         Globals.getSettings().addObserver((o, arg) -> {
             Font f = Globals.getSettings().getFontByPosition(rars.Settings.MESSAGES_FONT);
             assemble.setFont(f);
             run.setFont(f);
+            trace.setFont(f);
         });
+        rars.simulator.InstructionTrace.getInstance().addObserver((o, arg) ->
+                SwingUtilities.invokeLater(() -> {
+                    trace.setText(rars.simulator.InstructionTrace.getInstance().getTraceText());
+                    trace.setCaretPosition(trace.getDocument().getLength());
+                }));
 
         JButton assembleTabClearButton = new JButton("Clear");
         assembleTabClearButton.setToolTipText("Clear the Messages area");
@@ -179,10 +188,35 @@ public class MessagesPane extends JTabbedPane {
 
         this.addTab("Messages", assembleTab);
         this.addTab("Run I/O", runTab);
+
+        JButton traceClearBtn = new JButton("Clear");
+        traceClearBtn.setToolTipText("Clear the execution trace");
+        traceClearBtn.addActionListener(e -> rars.simulator.InstructionTrace.getInstance().clear());
+        JButton traceCopyBtn = new JButton("Copy");
+        traceCopyBtn.setToolTipText("Copy execution trace to clipboard");
+        traceCopyBtn.addActionListener(e -> {
+            java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(trace.getText());
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
+        });
+        Box traceBtns = Box.createVerticalBox();
+        traceBtns.add(Box.createVerticalGlue());
+        traceBtns.add(traceClearBtn);
+        traceBtns.add(Box.createVerticalStrut(4));
+        traceBtns.add(traceCopyBtn);
+        traceBtns.add(Box.createVerticalGlue());
+        JPanel traceLeft = new JPanel(new BorderLayout());
+        traceLeft.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
+        traceLeft.add(traceBtns, BorderLayout.CENTER);
+        traceTab = new JPanel(new BorderLayout());
+        traceTab.add(traceLeft, BorderLayout.WEST);
+        traceTab.add(new JScrollPane(trace, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED), BorderLayout.CENTER);
+        this.addTab("Trace", traceTab);
         this.setForeground(Color.BLACK);
 
         this.setToolTipTextAt(0, "Messages produced by Run menu. Click on assemble error message to select erroneous line");
         this.setToolTipTextAt(1, "Simulated console input and output");
+        this.setToolTipTextAt(2, "Executed instruction trace (configure under Settings -> Instruction Trace...)");
     }
 
     // Center given button in a box, centered vertically and 6 pixels on left and right

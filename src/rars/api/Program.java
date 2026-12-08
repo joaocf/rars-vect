@@ -132,6 +132,7 @@ public class Program {
         RegisterFile.resetRegisters();
         FloatingPointRegisterFile.resetRegisters();
         rars.riscv.hardware.VectorRegisterFile.resetRegisters();
+        rars.simulator.InstructionTrace.getInstance().clear();
         ControlAndStatusRegisterFile.resetRegisters();
         InterruptController.reset();
         RegisterFile.initializeProgramCounter(startPC);

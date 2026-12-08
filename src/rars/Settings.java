@@ -158,7 +158,15 @@ public class Settings extends Observable {
          * Flag to determine whether to calculate relative paths from the current working directory
          * or from the RARS executable path.
         */
-        DERIVE_CURRENT_WORKING_DIRECTORY("DeriveCurrentWorkingDirectory", false);
+        DERIVE_CURRENT_WORKING_DIRECTORY("DeriveCurrentWorkingDirectory", false),
+        /**
+         * Flag to enable instruction execution trace logging.
+         */
+        TRACE_ENABLED("TraceEnabled", false),
+        /**
+         * Flag to log only memory accesses in the execution trace.
+         */
+        TRACE_MEMORY_ONLY("TraceMemoryOnly", false);
 
         // TODO: add option for turning off user trap handling and interrupts
         private String name;
@@ -211,8 +219,9 @@ public class Settings extends Observable {
      */
     public static final int EDITOR_POPUP_PREFIX_LENGTH = 6;
     public static final int VECTOR_VLEN = 7;
+    public static final int TRACE_MAX_LINES = 8;
     // Match the above by position.
-    private static final String[] stringSettingsKeys = {"ExceptionHandler", "TextColumnOrder", "LabelSortState", "MemoryConfiguration", "CaretBlinkRate", "EditorTabSize", "EditorPopupPrefixLength", "VectorVlen"};
+    private static final String[] stringSettingsKeys = {"ExceptionHandler", "TextColumnOrder", "LabelSortState", "MemoryConfiguration", "CaretBlinkRate", "EditorTabSize", "EditorPopupPrefixLength", "VectorVlen", "TraceMaxLines"};
 
     /**
      * Last resort default values for String settings;
@@ -220,7 +229,7 @@ public class Settings extends Observable {
      * If you wish to change, do so before instantiating the Settings object.
      * Must match key by list position.
      */
-    private static String[] defaultStringSettingsValues = {"", "0 1 2 3 4", "0", "", "500", "8", "2", "128"};
+    private static String[] defaultStringSettingsValues = {"", "0 1 2 3 4", "0", "", "500", "8", "2", "128", "10000"};
 
 
     // FONT SETTINGS.  Each array position has associated name.
@@ -597,6 +606,17 @@ public class Settings extends Observable {
         return rars.riscv.hardware.VectorRegisterFile.DEFAULT_VLEN;
     }
 
+    public int getTraceMaxLines() {
+        try {
+            int val = Integer.parseInt(stringSettingsValues[TRACE_MAX_LINES]);
+            if (val >= 1) {
+                return val;
+            }
+        } catch (NumberFormatException ignored) {
+        }
+        return 10000;
+    }
+
     /**
      * Current editor font.  Retained for compatibility but replaced
      * by: getFontByPosition(Settings.EDITOR_FONT)
@@ -850,6 +870,10 @@ public class Settings extends Observable {
     public void setVectorVlen(int vlen) {
         setStringSetting(VECTOR_VLEN, Integer.toString(vlen));
         rars.riscv.hardware.VectorRegisterFile.setVlen(vlen);
+    }
+
+    public void setTraceMaxLines(int maxLines) {
+        setStringSetting(TRACE_MAX_LINES, Integer.toString(Math.max(1, maxLines)));
     }
 
     /**
