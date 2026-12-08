@@ -99,6 +99,17 @@ public final class TableCopyHelper {
         JTableHeader header = table.getTableHeader();
         if (header != null) {
             header.addMouseListener(popupTrigger);
+            FontMetrics fm = header.getFontMetrics(header.getFont());
+            for (int c = 0; c < table.getColumnCount(); c++) {
+                String name = table.getColumnName(c);
+                if (name != null) {
+                    int minHeaderWidth = fm.stringWidth(name) + 18;
+                    javax.swing.table.TableColumn col = table.getColumnModel().getColumn(c);
+                    if (col.getPreferredWidth() < minHeaderWidth) {
+                        col.setPreferredWidth(minHeaderWidth);
+                    }
+                }
+            }
         }
     }
 

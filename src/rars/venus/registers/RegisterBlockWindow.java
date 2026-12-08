@@ -83,7 +83,7 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
         };
         updateRowHeight();
         table.getColumnModel().getColumn(NAME_COLUMN).setPreferredWidth(65);
-        table.getColumnModel().getColumn(NUMBER_COLUMN).setPreferredWidth(45);
+        table.getColumnModel().getColumn(NUMBER_COLUMN).setPreferredWidth(60);
         table.getColumnModel().getColumn(VALUE_COLUMN).setPreferredWidth(120);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.getTableHeader().setResizingAllowed(true);
