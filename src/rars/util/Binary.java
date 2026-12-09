@@ -414,6 +414,18 @@ public class Binary {
                     return null;
                 }
             }
+        } else if (s.length() > 2 + i && s.charAt(i) == '0' && (s.charAt(i + 1) == 'b' || s.charAt(i + 1) == 'B')) { // Binary case
+            if (s.length() > 34 + i) return null; // > 32 binary digits overflows
+            i += 2;
+            for (; i < s.length(); i++) {
+                char c = s.charAt(i);
+                result <<= 1;
+                if (c == '1') {
+                    result |= 1;
+                } else if (c != '0') {
+                    return null;
+                }
+            }
         }else if (first == '0'){ // Octal case
             if(s.length() > 12+i) return null; // This must overflow or contain invalid characters
             for(; i < s.length(); i++){
@@ -458,6 +470,38 @@ public class Binary {
      */
 
     public static long stringToLong(String s) throws NumberFormatException {
+        if (s == null || s.isEmpty()) {
+            throw new NumberFormatException();
+        }
+        boolean neg = s.charAt(0) == '-';
+        int start = neg ? 1 : 0;
+        if (s.length() > 2 + start && s.charAt(start) == '0'
+                && (s.charAt(start + 1) == 'b' || s.charAt(start + 1) == 'B')) {
+            int digits = s.length() - (start + 2);
+            if (digits <= 0 || digits > 64) {
+                throw new NumberFormatException();
+            }
+            long val = 0L;
+            for (int idx = start + 2; idx < s.length(); idx++) {
+                char c = s.charAt(idx);
+                val <<= 1;
+                if (c == '1') {
+                    val |= 1L;
+                } else if (c != '0') {
+                    throw new NumberFormatException();
+                }
+            }
+            if (neg) {
+                if (val == Long.MIN_VALUE) {
+                    return Long.MIN_VALUE;
+                }
+                if (val < 0) {
+                    throw new NumberFormatException();
+                }
+                return -val;
+            }
+            return val;
+        }
         String work = new String(s);
         long result = 0;
         // First, use Long.decode().  This will validate most, but it flags
@@ -662,14 +706,34 @@ public class Binary {
      * @param v String containing numeric digits (could be decimal, octal, or hex)
      * @return Returns <tt>true</tt> if string represents an octal number, else returns <tt>false</tt>.
      **/
+    public static boolean isBinary(String v) {
+        try {
+            try {
+                Binary.stringToInt(v);
+            } catch (NumberFormatException nfe) {
+                try {
+                    Binary.stringToLong(v);
+                } catch (NumberFormatException e) {
+                    return false;
+                }
+            }
+            if (v.charAt(0) == '-' && v.charAt(1) == '0' && Character.toUpperCase(v.charAt(2)) == 'B') {
+                return true;
+            }
+            return v.charAt(0) == '0' && Character.toUpperCase(v.charAt(1)) == 'B';
+        } catch (StringIndexOutOfBoundsException e) {
+            return false;
+        }
+    }
+
     public static boolean isOctal(String v) {
-        // Don't mistake "0" or a string that starts "0x" for an octal string
+        // Don't mistake "0" or a string that starts "0x" or "0b" for an octal string
         try {
             // we don't care what value Binary.stringToInt(v) returns, just whether it threw exception
             int dontCare = Binary.stringToInt(v);
 
-            if (isHex(v))
-                return false; // String starts with "0" but continues "0x", so not octal
+            if (isHex(v) || isBinary(v))
+                return false; // String starts with "0" but continues "0x" or "0b", so not octal
 
             if ((v.charAt(0) == '-') &&   // sign is optional but if present can only be -
                     (v.charAt(1) == '0') &&

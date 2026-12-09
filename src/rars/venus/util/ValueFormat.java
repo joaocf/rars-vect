@@ -15,6 +15,7 @@ public enum ValueFormat {
     HEX("Hexadecimal"),
     SIGNED_DEC("Signed Decimal"),
     UNSIGNED_DEC("Unsigned Decimal"),
+    BINARY("Binary"),
     ASCII("ASCII"),
     FLOAT("Float");
 
@@ -30,19 +31,19 @@ public enum ValueFormat {
     }
 
     public static ValueFormat[] windowFormats() {
-        return new ValueFormat[]{GLOBAL, HEX, SIGNED_DEC, UNSIGNED_DEC, ASCII};
+        return new ValueFormat[]{GLOBAL, HEX, SIGNED_DEC, UNSIGNED_DEC, BINARY, ASCII};
     }
 
     public static ValueFormat[] windowFormatsWithFloat() {
-        return new ValueFormat[]{GLOBAL, HEX, SIGNED_DEC, UNSIGNED_DEC, ASCII, FLOAT};
+        return new ValueFormat[]{GLOBAL, HEX, SIGNED_DEC, UNSIGNED_DEC, BINARY, ASCII, FLOAT};
     }
 
     public static ValueFormat[] overrideFormats() {
-        return new ValueFormat[]{HEX, SIGNED_DEC, UNSIGNED_DEC, ASCII};
+        return new ValueFormat[]{HEX, SIGNED_DEC, UNSIGNED_DEC, BINARY, ASCII};
     }
 
     public static ValueFormat[] overrideFormatsWithFloat() {
-        return new ValueFormat[]{HEX, SIGNED_DEC, UNSIGNED_DEC, ASCII, FLOAT};
+        return new ValueFormat[]{HEX, SIGNED_DEC, UNSIGNED_DEC, BINARY, ASCII, FLOAT};
     }
 
     /**
@@ -55,6 +56,8 @@ public enum ValueFormat {
                 return Binary.intToHexString(value);
             case UNSIGNED_DEC:
                 return Integer.toUnsignedString(value);
+            case BINARY:
+                return "0b" + Binary.intToBinaryString(value);
             case ASCII:
                 return Binary.intToAscii(value);
             case FLOAT:
@@ -75,6 +78,8 @@ public enum ValueFormat {
                 return Binary.longToHexString(value);
             case UNSIGNED_DEC:
                 return Long.toUnsignedString(value);
+            case BINARY:
+                return "0b" + Binary.intToBinaryString((int) (value >>> 32)) + Binary.intToBinaryString((int) value);
             case ASCII:
                 return Binary.intToAscii((int) (value >>> 32)) + Binary.intToAscii((int) value);
             case FLOAT:
@@ -121,6 +126,11 @@ public enum ValueFormat {
             }
             case UNSIGNED_DEC:
                 return Long.toUnsignedString(uval);
+            case BINARY:
+                if (bitWidth == 64) {
+                    return "0b" + Binary.intToBinaryString((int) (uval >>> 32)) + Binary.intToBinaryString((int) uval);
+                }
+                return "0b" + Binary.intToBinaryString((int) uval, bitWidth);
             case ASCII: {
                 int numBytes = bitWidth / 8;
                 StringBuilder sb = new StringBuilder(numBytes * 2);

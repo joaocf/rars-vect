@@ -140,6 +140,9 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
             ValueFormat selected = (ValueFormat) formatSelector.getSelectedItem();
             if (selected != null) {
                 windowFormat = selected;
+                if (selected == ValueFormat.BINARY && table.getColumnModel().getColumn(VALUE_COLUMN).getPreferredWidth() < 260) {
+                    table.getColumnModel().getColumn(VALUE_COLUMN).setPreferredWidth(260);
+                }
                 updateRegisters();
             }
         });

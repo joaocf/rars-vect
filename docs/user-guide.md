@@ -1,6 +1,6 @@
 % RARS-VECT User Guide
 % RV32IMFN + RISC-V Vector Extension (RVV 1.0, Zve32x/Zve32f)
-% Version 1.2
+% Version 1.3
 
 # 1. Introduction
 
@@ -50,6 +50,7 @@ cd rars-vect
 
 ## Editor
 - Syntax highlighting covers scalar/vector instructions, directives, `v0`–`v31`, `v0.t` masks, and `vtypei` tokens (`e8`–`e32`, `m1`–`m8`, `mf2`–`mf8`, `ta`/`tu`, `ma`/`mu`).
+- Integer literals support decimal, hexadecimal (`0x`/`0X`), binary (`0b`/`0B`), and octal (`0...`).
 - Inline popup help shows instruction syntax and descriptions while typing.
 
 ## Execute Pane & Register Tabs
@@ -60,10 +61,10 @@ The right-hand **Registers** pane contains four tabs:
 | **Registers** | `x0`–`x31` and `pc` | 32-bit integer registers; **Lanes** selector & right-click overrides (`Scalar`, `4 x 8-bit`, `2 x 16-bit`, `Pair 8 x 8-bit`, `Pair 4 x 16-bit`, `Pair 2 x 32-bit`) |
 | **Floating Point** | `f0`–`f31` | 32-bit/64-bit FP registers |
 | **Control and Status** | CSRs including `vl`, `vtype`, `vlenb`, `vstart`, `vxsat`, `vxrm`, `vcsr` | Hover over names for tooltips |
-| **Vector** | `v0`–`v31` | Selectable **SEW** (`Auto`, `e8`, `e16`, `e32`) and **Fmt** (`Hexadecimal`, `Signed Decimal`, `Unsigned Decimal`, `ASCII`, `Float`) |
+| **Vector** | `v0`–`v31` | Selectable **SEW** (`Auto`, `e8`, `e16`, `e32`) and **Fmt** (`Hexadecimal`, `Signed Decimal`, `Unsigned Decimal`, `Binary`, `ASCII`, `Float`) |
 
 ## Value Display Formats & Workspace State
-- **Per-Window Formats**: **Data Segment**, **Registers**, **Floating Point**, **Control and Status**, and **Vector** each provide a format selector (`Default (Global)`, `Hexadecimal`, `Signed Decimal`, `Unsigned Decimal`, `ASCII`, plus `Float` for FP/Vector).
+- **Per-Window Formats**: **Data Segment**, **Registers**, **Floating Point**, **Control and Status**, and **Vector** each provide a format selector (`Default (Global)`, `Hexadecimal`, `Signed Decimal`, `Unsigned Decimal`, `Binary`, `ASCII`, plus `Float` for FP/Vector).
 - **Per-Value Overrides**: Right-click any data cell or register row and choose **Format Value As** to override that individual value's format (or **Clear All Format Overrides**). Data segment overrides are keyed by word address and persist when scrolling.
 - **Workspace State & Recent Files**: Window arrangement, format choices, and open working files are saved automatically on exit and can be managed manually via **File → Save App State**, **File → Restore Saved State**, **File → Reset Window Layout**, and **File → Open Recent**.
 - **Assembly Listing**: After assembling, use **File → Save Assembly Listing ...** to export `.text` instructions, global/local symbols, and initialized `.data` words to a `.lst` file.

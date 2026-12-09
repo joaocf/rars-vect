@@ -224,7 +224,7 @@ color: var(--fg);
 <h1 class="title">RARS-VECT User Guide</h1>
 <p class="author">RV32IMFN + RISC-V Vector Extension (RVV 1.0,
 Zve32x/Zve32f)</p>
-<p class="date">Version 1.2</p>
+<p class="date">Version 1.3</p>
 </header>
 <nav id="TOC" role="doc-toc">
 <ul>
@@ -331,6 +331,9 @@ Source</h2>
 <code>vtypei</code> tokens (<code>e8</code>–<code>e32</code>,
 <code>m1</code>–<code>m8</code>, <code>mf2</code>–<code>mf8</code>,
 <code>ta</code>/<code>tu</code>, <code>ma</code>/<code>mu</code>).</li>
+<li>Integer literals support decimal, hexadecimal
+(<code>0x</code>/<code>0X</code>), binary
+(<code>0b</code>/<code>0B</code>), and octal (<code>0...</code>).</li>
 <li>Inline popup help shows instruction syntax and descriptions while
 typing.</li>
 </ul>
@@ -378,7 +381,7 @@ right-click overrides (<code>Scalar</code>, <code>4 x 8-bit</code>,
 <td>Selectable <strong>SEW</strong> (<code>Auto</code>, <code>e8</code>,
 <code>e16</code>, <code>e32</code>) and <strong>Fmt</strong>
 (<code>Hexadecimal</code>, <code>Signed Decimal</code>,
-<code>Unsigned Decimal</code>, <code>ASCII</code>,
+<code>Unsigned Decimal</code>, <code>Binary</code>, <code>ASCII</code>,
 <code>Float</code>)</td>
 </tr>
 </tbody>
@@ -391,8 +394,8 @@ right-click overrides (<code>Scalar</code>, <code>4 x 8-bit</code>,
 <strong>Control and Status</strong>, and <strong>Vector</strong> each
 provide a format selector (<code>Default (Global)</code>,
 <code>Hexadecimal</code>, <code>Signed Decimal</code>,
-<code>Unsigned Decimal</code>, <code>ASCII</code>, plus
-<code>Float</code> for FP/Vector).</li>
+<code>Unsigned Decimal</code>, <code>Binary</code>, <code>ASCII</code>,
+plus <code>Float</code> for FP/Vector).</li>
 <li><strong>Per-Value Overrides</strong>: Right-click any data cell or
 register row and choose <strong>Format Value As</strong> to override
 that individual value’s format (or <strong>Clear All Format

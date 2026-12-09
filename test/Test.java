@@ -202,6 +202,40 @@ public class Test {
                 System.exit(1);
             }
 
+            // 1e. Verify 0b / 0B binary integer literals
+            Program binLitProg = new Program(opt);
+            binLitProg.assembleString(
+                ".option arch, +p\n" +
+                ".data\n" +
+                "bword: .word 0b11110000101001010000111101011010\n" +
+                ".text\n" +
+                "main:\n" +
+                "    li t0, 0b101010\n" +
+                "    addi t1, zero, -0B101\n" +
+                "    pli.b t2, 0B00010001\n" +
+                "    lw t3, bword\n" +
+                "    li a7, 93\n" +
+                "    li a0, 0\n" +
+                "    ecall");
+            binLitProg.setup(null, "");
+            binLitProg.simulate();
+            if (binLitProg.getRegisterValue("t0") != 42 ||
+                binLitProg.getRegisterValue("t1") != -5 ||
+                binLitProg.getRegisterValue("t2") != 0x11111111 ||
+                binLitProg.getRegisterValue("t3") != 0xF0A50F5A) {
+                System.out.println("Binary literal test failed: unexpected register value");
+                System.exit(1);
+            }
+            if (rars.util.Binary.stringToLong("0b1000000000000000000000000000000000000000000000000000000000000001") != 0x8000000000000001L) {
+                System.out.println("Binary literal test failed: 64-bit 0b literal mismatch");
+                System.exit(1);
+            }
+            if (!"0b00000000000000000000000000101010".equals(rars.venus.util.ValueFormat.formatInt32(42, rars.venus.util.ValueFormat.BINARY, 16)) ||
+                !"0b00001010".equals(rars.venus.util.ValueFormat.formatElement(10, 8, rars.venus.util.ValueFormat.BINARY))) {
+                System.out.println("Binary display format test failed");
+                System.exit(1);
+            }
+
             // 2. Enable P extension and test scalar, pair, saturation/vxsat, mul, and RVV coexistence
             Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.P_EXTENSION_ENABLED, true);
             InstructionSet.pExt = true;
