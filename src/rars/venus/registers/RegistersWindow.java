@@ -105,11 +105,14 @@ public class RegistersWindow extends RegisterBlockWindow {
     }
 
     private LaneMode effectiveLane(int row) {
+        if (laneOverrides == null) {
+            return LaneMode.SCALAR;
+        }
         Register[] regs = getRegistersArray();
         if (row < 0 || row >= regs.length || regs[row].getNumber() == -1) {
             return LaneMode.SCALAR;
         }
-        return laneOverrides.getOrDefault(row, windowLaneMode);
+        return laneOverrides.getOrDefault(row, windowLaneMode != null ? windowLaneMode : LaneMode.SCALAR);
     }
 
     private void adjustValueColumnWidth() {
