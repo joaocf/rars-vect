@@ -58,7 +58,7 @@ The right-hand **Registers** pane contains four tabs:
 
 | Tab | Contents | Notes |
 | --- | --- | --- |
-| **Registers** | `x0`–`x31` and `pc` | 32-bit integer registers; **Lanes** selector & right-click overrides (`Scalar`, `4 x 8-bit`, `2 x 16-bit`, `Pair 8 x 8-bit`, `Pair 4 x 16-bit`, `Pair 2 x 32-bit`) |
+| **Registers** | `x0`–`x31` and `pc` | 32-bit integer registers; **Lanes** selector & right-click overrides (`Scalar`, `4 x 8-bit`, `2 x 16-bit`, `Pair 8 x 8-bit`, `Pair 4 x 16-bit`, `Pair 2 x 32-bit`) shown when `P` is active |
 | **Floating Point** | `f0`–`f31` | 32-bit/64-bit FP registers |
 | **Control and Status** | CSRs including `vl`, `vtype`, `vlenb`, `vstart`, `vxsat`, `vxrm`, `vcsr` | Hover over names for tooltips |
 | **Vector** | `v0`–`v31` | Selectable **SEW** (`Auto`, `e8`, `e16`, `e32`) and **Fmt** (`Hexadecimal`, `Signed Decimal`, `Unsigned Decimal`, `Binary`, `ASCII`, `Float`) |
