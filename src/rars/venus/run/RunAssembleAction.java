@@ -46,6 +46,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 public class RunAssembleAction extends GuiAction {
 
     private static ArrayList<RISCVprogram> programsToAssemble;
+    private static boolean lastAssemblyUsedP = false;
     private static boolean extendedAssemblerEnabled;
     private static boolean warningsAreErrors;
     // Threshold for adding filename to printed message of files being assembled.
@@ -61,6 +62,10 @@ public class RunAssembleAction extends GuiAction {
     // These are both used by RunResetAction to re-assemble under identical conditions.
     public static ArrayList<RISCVprogram> getProgramsToAssemble() {
         return programsToAssemble;
+    }
+
+    public static boolean isLastAssemblyUsingP() {
+        return lastAssemblyUsedP;
     }
 
     static boolean getExtendedAssemblerEnabled() {
@@ -112,6 +117,7 @@ public class RunAssembleAction extends GuiAction {
                 // added logic to receive any warnings and output them.... DPS 11/28/06
                 ErrorList warnings = Globals.program.assemble(programsToAssemble, extendedAssemblerEnabled,
                         warningsAreErrors);
+                lastAssemblyUsedP = detectPackedSimd(programsToAssemble);
                 if (warnings.warningsOccurred()) {
                     messagesPane.postMessage(warnings.generateWarningReport());
                 }
@@ -191,5 +197,25 @@ public class RunAssembleAction extends GuiAction {
             }
         }
         return result + ((lineLength == 0) ? "" : "\n") + "\n";
+    }
+
+    private static boolean detectPackedSimd(ArrayList<RISCVprogram> programs) {
+        if (programs == null) {
+            return false;
+        }
+        for (RISCVprogram prog : programs) {
+            if (prog.isPExtensionEnabled()) {
+                return true;
+            }
+            ArrayList<ProgramStatement> list = prog.getMachineList();
+            if (list != null) {
+                for (ProgramStatement stmt : list) {
+                    if (stmt.getInstruction() instanceof rars.riscv.instructions.PackedSimdInstruction) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 }

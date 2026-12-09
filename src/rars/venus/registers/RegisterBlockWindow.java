@@ -132,8 +132,10 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
         this.setLayout(new BorderLayout());  // table display will occupy entire width if widened
         this.add(new JScrollPane(table, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED), BorderLayout.CENTER);
 
-        formatBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-        formatBar.add(new JLabel("Format:"));
+        formatBar = new JPanel();
+        formatBar.setLayout(new BoxLayout(formatBar, BoxLayout.Y_AXIS));
+        JPanel fmtRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        fmtRow.add(new JLabel("Fmt:"));
         formatSelector = new JComboBox<>(getAvailableWindowFormats());
         formatSelector.setToolTipText("Value display format for this window (right-click a row to override individual values)");
         formatSelector.addActionListener(e -> {
@@ -146,8 +148,9 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
                 updateRegisters();
             }
         });
-        formatBar.add(formatSelector);
-        this.add(formatBar, BorderLayout.SOUTH);
+        fmtRow.add(formatSelector);
+        formatBar.add(fmtRow);
+        this.add(formatBar, BorderLayout.NORTH);
     }
 
     protected ValueFormat[] getAvailableWindowFormats() {
@@ -223,7 +226,9 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
     }
 
     private int getGlobalValueDisplayBase() {
-        if (Globals.getGui() != null) {
+        if (Globals.getGui() != null
+                && Globals.getGui().getMainPane() != null
+                && Globals.getGui().getMainPane().getExecutePane() != null) {
             return Globals.getGui().getMainPane().getExecutePane().getValueDisplayBase();
         }
         return NumberDisplayBaseChooser.getBase(settings.getBooleanSetting(Settings.Bool.DISPLAY_VALUES_IN_HEX));

@@ -988,6 +988,9 @@ public class Assembler {
                 String ext = item.substring(1);
                 if ("p".equals(ext)) {
                     this.currentArch.pExt = enable;
+                    if (enable) {
+                        fileCurrentlyBeingAssembled.setPExtensionEnabled(true);
+                    }
                 } else if ("v".equals(ext)) {
                     this.currentArch.vExt = enable;
                     this.currentArch.vFloat = enable;
@@ -1049,6 +1052,9 @@ public class Assembler {
             this.currentArch.vExt = exts.indexOf('v') >= 0;
             this.currentArch.vFloat = this.currentArch.vExt;
             this.currentArch.pExt = exts.indexOf('p') >= 0;
+            if (this.currentArch.pExt) {
+                fileCurrentlyBeingAssembled.setPExtensionEnabled(true);
+            }
             this.currentArch.zicsrExt = true;
             if (exts.indexOf('c') >= 0) {
                 errors.add(new ErrorMessage(ErrorMessage.WARNING, token.getSourceProgram(), token.getSourceLine(),
@@ -1064,6 +1070,7 @@ public class Assembler {
             String part = parts[i];
             if ("p".equals(part) || part.startsWith("p0") || part.startsWith("p1")) {
                 this.currentArch.pExt = true;
+                fileCurrentlyBeingAssembled.setPExtensionEnabled(true);
             } else if ("v".equals(part) || part.startsWith("zve32f")) {
                 this.currentArch.vExt = true;
                 this.currentArch.vFloat = true;

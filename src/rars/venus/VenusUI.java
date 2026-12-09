@@ -490,6 +490,9 @@ public class VenusUI extends JFrame {
                 public void handler(boolean enabled) {
                     rars.riscv.InstructionSet.pExt = enabled;
                     Globals.instructionSet.populate();
+                    if (registersTab != null) {
+                        registersTab.updateLaneVisibility();
+                    }
                 }
             };
             settingsAssembleOnOpenAction = new SettingsAction("Assemble file upon opening",

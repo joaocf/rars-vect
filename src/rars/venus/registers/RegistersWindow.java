@@ -10,6 +10,7 @@ import rars.venus.util.LaneMode;
 import rars.venus.util.ValueFormat;
 
 import javax.swing.*;
+import java.awt.FlowLayout;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -57,11 +58,12 @@ public class RegistersWindow extends RegisterBlockWindow {
     private LaneMode windowLaneMode = LaneMode.SCALAR;
     private final Map<Integer, LaneMode> laneOverrides = new HashMap<>();
     private final JComboBox<LaneMode> laneSelector;
+    private final JPanel laneRow;
 
     public RegistersWindow() {
         super(getRegisters(), regToolTips, "Current 32 bit value");
-        JPanel bar = getFormatBar();
-        bar.add(new JLabel("Lanes:"));
+        laneRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        laneRow.add(new JLabel("Lanes:"));
         laneSelector = new JComboBox<>(LaneMode.values());
         laneSelector.setToolTipText("Display integer registers as packed SIMD lanes (right-click a row to override)");
         laneSelector.addActionListener(e -> {
@@ -72,7 +74,33 @@ public class RegistersWindow extends RegisterBlockWindow {
                 updateRegisters();
             }
         });
-        bar.add(laneSelector);
+        laneRow.add(laneSelector);
+        getFormatBar().add(laneRow);
+        laneRow.setVisible(isLanesEnabled());
+        adjustValueColumnWidth();
+    }
+
+    public boolean isLanesEnabled() {
+        return rars.riscv.InstructionSet.pExt || rars.venus.run.RunAssembleAction.isLastAssemblyUsingP();
+    }
+
+    public void updateLaneVisibility() {
+        if (laneRow != null) {
+            boolean visible = isLanesEnabled();
+            if (laneRow.isVisible() != visible) {
+                laneRow.setVisible(visible);
+                getFormatBar().revalidate();
+                getFormatBar().repaint();
+            }
+            adjustValueColumnWidth();
+            updateRegisters();
+        }
+    }
+
+    @Override
+    public void clearWindow() {
+        super.clearWindow();
+        updateLaneVisibility();
     }
 
     public LaneMode getWindowLaneMode() {
@@ -105,7 +133,7 @@ public class RegistersWindow extends RegisterBlockWindow {
     }
 
     private LaneMode effectiveLane(int row) {
-        if (laneOverrides == null) {
+        if (laneOverrides == null || !isLanesEnabled()) {
             return LaneMode.SCALAR;
         }
         Register[] regs = getRegistersArray();
@@ -116,7 +144,7 @@ public class RegistersWindow extends RegisterBlockWindow {
     }
 
     private void adjustValueColumnWidth() {
-        boolean anyPacked = windowLaneMode != LaneMode.SCALAR || !laneOverrides.isEmpty();
+        boolean anyPacked = isLanesEnabled() && (windowLaneMode != LaneMode.SCALAR || !laneOverrides.isEmpty());
         int targetWidth = anyPacked ? 260 : 120;
         if (getTable().getColumnModel().getColumn(2).getPreferredWidth() < targetWidth || !anyPacked) {
             getTable().getColumnModel().getColumn(2).setPreferredWidth(targetWidth);
@@ -137,6 +165,9 @@ public class RegistersWindow extends RegisterBlockWindow {
 
     @Override
     protected void populateRowContextMenu(JPopupMenu popup, int modelRow) {
+        if (!isLanesEnabled()) {
+            return;
+        }
         Register[] regs = getRegistersArray();
         if (modelRow < 0 || modelRow >= regs.length || regs[modelRow].getNumber() == -1) {
             return;

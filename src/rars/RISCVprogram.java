@@ -63,6 +63,16 @@ public class RISCVprogram {
     private ArrayList<SourceLine> sourceLineList;
     private Tokenizer tokenizer;
 
+    private boolean pExtensionEnabled = false;
+
+    public boolean isPExtensionEnabled() {
+        return pExtensionEnabled;
+    }
+
+    public void setPExtensionEnabled(boolean enabled) {
+        this.pExtensionEnabled = enabled;
+    }
+
     /**
      * Produces list of source statements that comprise the program.
      *
