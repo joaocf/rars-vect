@@ -74,6 +74,7 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
     private ValueFormat windowFormat = ValueFormat.GLOBAL;
     private final Map<Integer, ValueFormat> rowOverrides = new HashMap<>();
     private JComboBox<ValueFormat> formatSelector;
+    private JPanel formatBar;
 
 
     /**
@@ -119,6 +120,7 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
                             updateRegisters();
                         }
                 );
+                populateRowContextMenu(popup, modelRow);
             }
         });
 
@@ -130,7 +132,7 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
         this.setLayout(new BorderLayout());  // table display will occupy entire width if widened
         this.add(new JScrollPane(table, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED), BorderLayout.CENTER);
 
-        JPanel formatBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        formatBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         formatBar.add(new JLabel("Format:"));
         formatSelector = new JComboBox<>(getAvailableWindowFormats());
         formatSelector.setToolTipText("Value display format for this window (right-click a row to override individual values)");
@@ -151,6 +153,29 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
 
     protected ValueFormat[] getAvailableOverrideFormats() {
         return ValueFormat.overrideFormats();
+    }
+
+    protected JPanel getFormatBar() {
+        return formatBar;
+    }
+
+    protected JTable getTable() {
+        return table;
+    }
+
+    protected Register[] getRegistersArray() {
+        return registers;
+    }
+
+    protected void populateRowContextMenu(JPopupMenu popup, int modelRow) {
+    }
+
+    protected boolean isRowEditable(int row) {
+        return true;
+    }
+
+    protected String formatRowValue(int row, ValueFormat fmt, int globalBase) {
+        return formatRegisterValue(registers[row], fmt, globalBase);
     }
 
     protected String formatRegisterValue(Register reg, ValueFormat fmt, int globalBase) {
@@ -221,7 +246,7 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
             tableData[i][0] = registers[i].getName();
             int temp = registers[i].getNumber();
             tableData[i][1] = temp == -1 ? "" : temp;
-            tableData[i][2] = formatRegisterValue(registers[i], effectiveFormat(i), globalBase);
+            tableData[i][2] = formatRowValue(i, effectiveFormat(i), globalBase);
         }
         return tableData;
     }
@@ -259,15 +284,15 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
         int globalBase = getGlobalValueDisplayBase();
         for (int i = 0; i < registers.length; i++) {
             ((RegTableModel) table.getModel()).setDisplayAndModelValueAt(
-                    formatRegisterValue(registers[i], effectiveFormat(i), globalBase), i, 2);
+                    formatRowValue(i, effectiveFormat(i), globalBase), i, 2);
         }
     }
 
-    private void updateRegisterCell(int row) {
+    protected void updateRegisterCell(int row) {
         if (row >= 0 && row < registers.length) {
             int globalBase = getGlobalValueDisplayBase();
             ((RegTableModel) table.getModel()).setDisplayAndModelValueAt(
-                    formatRegisterValue(registers[row], effectiveFormat(row), globalBase), row, 2);
+                    formatRowValue(row, effectiveFormat(row), globalBase), row, 2);
         }
     }
 
@@ -421,7 +446,7 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
         public boolean isCellEditable(int row, int col) {
             //Note that the data/cell address is constant,
             //no matter where the cell appears onscreen.
-            return col == VALUE_COLUMN;
+            return col == VALUE_COLUMN && isRowEditable(row);
         }
 
 
@@ -448,7 +473,7 @@ public abstract class RegisterBlockWindow extends JPanel implements Observer {
                 Globals.memoryAndRegistersLock.unlock();
             }
             int valueBase = getGlobalValueDisplayBase();
-            data[row][col] = formatRegisterValue(registers[row], effectiveFormat(row), valueBase);
+            data[row][col] = formatRowValue(row, effectiveFormat(row), valueBase);
             fireTableCellUpdated(row, col);
         }
 

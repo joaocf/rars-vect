@@ -155,6 +155,10 @@ public class Settings extends Observable {
          */
         RV64_ENABLED("rv64Enabled", false),
         /**
+         * Flag to determine whether the unratified RISC-V Packed SIMD (P) extension is enabled
+         */
+        P_EXTENSION_ENABLED("PExtensionEnabled", false),
+        /**
          * Flag to determine whether to calculate relative paths from the current working directory
          * or from the RARS executable path.
         */

@@ -39,6 +39,8 @@ public final class AppStateManager {
 
     private static final String KEY_REGS_FMT = "regsFormat";
     private static final String KEY_REGS_OVR = "regsOverrides";
+    private static final String KEY_REGS_LANE = "regsLaneMode";
+    private static final String KEY_REGS_LANE_OVR = "regsLaneOverrides";
     private static final String KEY_FP_FMT = "fpFormat";
     private static final String KEY_FP_OVR = "fpOverrides";
     private static final String KEY_CSR_FMT = "csrFormat";
@@ -133,6 +135,8 @@ public final class AppStateManager {
         RegistersWindow regsWin = regPane.getRegistersWindow();
         PREFS.put(KEY_REGS_FMT, regsWin.getWindowFormat().name());
         putBounded(KEY_REGS_OVR, serializeIntMap(regsWin.getRowOverrides()));
+        PREFS.put(KEY_REGS_LANE, regsWin.getWindowLaneMode().name());
+        putBounded(KEY_REGS_LANE_OVR, serializeLaneMap(regsWin.getLaneOverrides()));
 
         FloatingPointWindow fpWin = regPane.getFloatingPointWindow();
         PREFS.put(KEY_FP_FMT, fpWin.getWindowFormat().name());
@@ -217,6 +221,8 @@ public final class AppStateManager {
         RegistersWindow regsWin = regPane.getRegistersWindow();
         regsWin.setWindowFormat(parseFormat(PREFS.get(KEY_REGS_FMT, ValueFormat.GLOBAL.name()), ValueFormat.GLOBAL));
         regsWin.setRowOverrides(parseIntMap(PREFS.get(KEY_REGS_OVR, "")));
+        regsWin.setWindowLaneMode(parseLaneMode(PREFS.get(KEY_REGS_LANE, LaneMode.SCALAR.name()), LaneMode.SCALAR));
+        regsWin.setLaneOverrides(parseLaneMap(PREFS.get(KEY_REGS_LANE_OVR, "")));
 
         FloatingPointWindow fpWin = regPane.getFloatingPointWindow();
         fpWin.setWindowFormat(parseFormat(PREFS.get(KEY_FP_FMT, ValueFormat.GLOBAL.name()), ValueFormat.GLOBAL));
@@ -355,6 +361,50 @@ public final class AppStateManager {
         }
         try {
             return ValueFormat.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            return fallback;
+        }
+    }
+
+    private static String serializeLaneMap(Map<Integer, LaneMode> map) {
+        if (map == null || map.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<Integer, LaneMode> entry : map.entrySet()) {
+            if (sb.length() > 0) {
+                sb.append(';');
+            }
+            sb.append(entry.getKey()).append('=').append(entry.getValue().name());
+        }
+        return sb.toString();
+    }
+
+    private static Map<Integer, LaneMode> parseLaneMap(String raw) {
+        Map<Integer, LaneMode> map = new HashMap<>();
+        if (raw == null || raw.isEmpty()) {
+            return map;
+        }
+        for (String pair : raw.split(";")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0) {
+                try {
+                    int key = Integer.parseInt(pair.substring(0, eq));
+                    LaneMode mode = LaneMode.valueOf(pair.substring(eq + 1));
+                    map.put(key, mode);
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
+        return map;
+    }
+
+    private static LaneMode parseLaneMode(String name, LaneMode fallback) {
+        if (name == null || name.isEmpty()) {
+            return fallback;
+        }
+        try {
+            return LaneMode.valueOf(name);
         } catch (IllegalArgumentException e) {
             return fallback;
         }

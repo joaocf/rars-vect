@@ -254,6 +254,7 @@ Resizing, and Copying</a></li>
 <li><a href="#settings-reference" id="toc-settings-reference">4.
 Settings Reference</a>
 <ul>
+<li><a href="#assembler-arch-directives" id="toc-assembler-arch-directives">Assembler Arch Directives</a></li>
 <li><a href="#execution-trace-tab" id="toc-execution-trace-tab">Execution Trace Tab</a></li>
 </ul></li>
 <li><a href="#risc-v-vector-extension-zve32x-zve32f" id="toc-risc-v-vector-extension-zve32x-zve32f">5. RISC-V Vector
@@ -354,7 +355,10 @@ tabs:</p>
 <tr class="odd">
 <td><strong>Registers</strong></td>
 <td><code>x0</code>–<code>x31</code> and <code>pc</code></td>
-<td>32-bit integer registers</td>
+<td>32-bit integer registers; <strong>Lanes</strong> selector &amp;
+right-click overrides (<code>Scalar</code>, <code>4 x 8-bit</code>,
+<code>2 x 16-bit</code>, <code>Pair 8 x 8-bit</code>,
+<code>Pair 4 x 16-bit</code>, <code>Pair 2 x 32-bit</code>)</td>
 </tr>
 <tr class="even">
 <td><strong>Floating Point</strong></td>
@@ -444,23 +448,29 @@ current selection.</li>
 </thead>
 <tbody>
 <tr class="odd">
+<td><strong>Settings → Enable Packed SIMD (P) Extension</strong></td>
+<td>Enable unratified RV32 Packed SIMD (<code>P</code>) instructions on
+integer GPRs (can also be enabled per-file via
+<code>.option arch, +p</code> or CLI <code>rvp</code>).</td>
+</tr>
+<tr class="even">
 <td><strong>Settings → Vector VLEN</strong></td>
 <td>Choose vector register length (<code>64</code>, <code>128</code>,
 <code>256</code>, or <code>512</code> bits). Updates <code>vlenb</code>
 (<code>VLEN/8</code>) immediately.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>Settings → Fonts…</strong></td>
 <td>Configure font family, style, and size independently for Editor,
 Tables &amp; Registers (Even/Odd rows), Highlighted Code/Data/Register,
 and Messages &amp; Console.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Settings → Highlighting…</strong></td>
 <td>Customize highlight colors and toggle data/register write
 highlighting.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>Settings → Instruction Trace…</strong></td>
 <td>Enable/disable execution tracing, toggle <strong>Log only memory
 accesses</strong>, and set <strong>Maximum trace entries</strong>
@@ -469,6 +479,20 @@ accesses</strong>, and set <strong>Maximum trace entries</strong>
 </tr>
 </tbody>
 </table>
+<h2 id="assembler-arch-directives">Assembler Arch Directives</h2>
+<p>Assembly files can declare or scope ISA extensions directly: -
+<code>.option arch, +p</code> / <code>-p</code>, <code>+v</code> /
+<code>-v</code>, <code>+zve32x</code> / <code>+zve32f</code>,
+<code>+m</code>/<code>-m</code>, <code>+f</code>/<code>-f</code>,
+<code>+d</code>/<code>-d</code>, <code>+zicsr</code>/<code>-zicsr</code>
+- <code>.option push</code> / <code>.option pop</code> to save and
+restore extension state around routines or <code>.include</code>s -
+<code>.option relax</code>, <code>norelax</code>, <code>pic</code>,
+<code>nopic</code>, <code>norvc</code> (accepted for GCC/LLVM
+compatibility; <code>.option rvc</code> reports an error) -
+<code>.attribute arch, &quot;rv32imfd_zve32f_p&quot;</code> (also accepts
+<code>rv32i*</code> / <code>rv64i*</code> strings and warns on
+unsupported extensions or RV32/RV64 mismatch)</p>
 <h2 id="execution-trace-tab">Execution Trace Tab</h2>
 <p>When <strong>Instruction Trace</strong> is enabled, the
 <strong>Trace</strong> tab at the bottom of the IDE displays: -

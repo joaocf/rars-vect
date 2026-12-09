@@ -98,7 +98,7 @@ public class VenusUI extends JFrame {
     private JMenuItem editUndo, editRedo, editCut, editCopy, editPaste, editFindReplace, editSelectAll;
     private JMenuItem runGo, runStep, runBackstep, runReset, runAssemble, runStop, runPause, runClearBreakpoints, runToggleBreakpoints;
     private JCheckBoxMenuItem settingsLabel, settingsPopupInput, settingsValueDisplayBase, settingsAddressDisplayBase,
-            settingsExtended, settingsAssembleOnOpen, settingsAssembleAll, settingsAssembleOpen, settingsWarningsAreErrors,
+            settingsExtended, settingsPExtension, settingsAssembleOnOpen, settingsAssembleAll, settingsAssembleOpen, settingsWarningsAreErrors,
             settingsStartAtMain, settingsProgramArguments, settingsDeriveCurrentWorkingDirectory;
     private JMenuItem settingsExceptionHandler, settingsEditor, settingsFonts, settingsHighlighting, settingsMemoryConfiguration, settingsTrace;
     private JMenuItem helpHelp, helpAbout;
@@ -122,7 +122,7 @@ public class VenusUI extends JFrame {
     private Action runAssembleAction, runGoAction, runStepAction, runBackstepAction, runResetAction,
             runStopAction, runPauseAction, runClearBreakpointsAction, runToggleBreakpointsAction;
     private Action settingsLabelAction, settingsPopupInputAction, settingsValueDisplayBaseAction, settingsAddressDisplayBaseAction,
-            settingsExtendedAction, settingsAssembleOnOpenAction, settingsAssembleOpenAction, settingsAssembleAllAction,
+            settingsExtendedAction, settingsPExtensionAction, settingsAssembleOnOpenAction, settingsAssembleOpenAction, settingsAssembleAllAction,
             settingsWarningsAreErrorsAction, settingsStartAtMainAction, settingsProgramArgumentsAction,
             settingsExceptionHandlerAction, settingsEditorAction, settingsFontsAction, settingsHighlightingAction, settingsMemoryConfigurationAction, settingsTraceAction,
             settingsDeriveCurrentWorkingDirectoryAction;
@@ -484,6 +484,14 @@ public class VenusUI extends JFrame {
             settingsExtendedAction = new SettingsAction("Permit extended (pseudo) instructions and formats",
                     "If set, extended (pseudo) instructions are formats are permitted.",
                     Settings.Bool.EXTENDED_ASSEMBLER_ENABLED);
+            settingsPExtensionAction = new SettingsAction("Enable Packed SIMD (P) Extension",
+                    "Enable unratified RISC-V Packed SIMD (P) instructions on integer GPRs",
+                    Settings.Bool.P_EXTENSION_ENABLED) {
+                public void handler(boolean enabled) {
+                    rars.riscv.InstructionSet.pExt = enabled;
+                    Globals.instructionSet.populate();
+                }
+            };
             settingsAssembleOnOpenAction = new SettingsAction("Assemble file upon opening",
                     "If set, a file will be automatically assembled as soon as it is opened.  File Open dialog will show most recently opened file.",
                     Settings.Bool.ASSEMBLE_ON_OPEN);
@@ -698,6 +706,8 @@ public class VenusUI extends JFrame {
         mainPane.getExecutePane().getAddressDisplayBaseChooser().setSettingsMenuItem(settingsAddressDisplayBase);
         settingsExtended = new JCheckBoxMenuItem(settingsExtendedAction);
         settingsExtended.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.EXTENDED_ASSEMBLER_ENABLED));
+        settingsPExtension = new JCheckBoxMenuItem(settingsPExtensionAction);
+        settingsPExtension.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.P_EXTENSION_ENABLED));
         settingsDeriveCurrentWorkingDirectory = new JCheckBoxMenuItem(settingsDeriveCurrentWorkingDirectoryAction);
         settingsDeriveCurrentWorkingDirectory.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.DERIVE_CURRENT_WORKING_DIRECTORY));
         settingsAssembleOnOpen = new JCheckBoxMenuItem(settingsAssembleOnOpenAction);
@@ -733,6 +743,7 @@ public class VenusUI extends JFrame {
         settings.add(settingsDeriveCurrentWorkingDirectory);
         settings.addSeparator();
         settings.add(settingsExtended);
+        settings.add(settingsPExtension);
 
         JMenu settingsVlenMenu = new JMenu("Vector VLEN");
         ButtonGroup vlenGroup = new ButtonGroup();

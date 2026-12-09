@@ -58,6 +58,7 @@ public class InstructionSet {
     private static final String INSTRUCTIONS_DIRECTORY_PATH = "rars/riscv/instructions";
     private static final String CLASS_EXTENSION = "class";
     public static boolean rv64 = Globals.getSettings().getBooleanSetting(Settings.Bool.RV64_ENABLED);
+    public static boolean pExt = Globals.getSettings().getBooleanSetting(Settings.Bool.P_EXTENSION_ENABLED);
 
     private ArrayList<Instruction> instructionList;
     private ArrayList<MatchMap> opcodeMatchMaps;

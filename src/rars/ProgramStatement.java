@@ -143,9 +143,15 @@ public class ProgramStatement implements Comparable<ProgramStatement> {
                 this.operands[2] = fromBranchImmediate(this.readBinaryCode(mask, Instruction.operandMask[2], binaryStatement));
                 this.numOperands = 3;
             } else {  // Everything else is normal
+                boolean isPacked = instr instanceof rars.riscv.instructions.PackedSimdInstruction;
                 for (int i = 0; i < 5; i++) {
                     if (mask.indexOf(Instruction.operandMask[i]) != -1) {
-                        this.operands[i] = this.readBinaryCode(mask, Instruction.operandMask[i], binaryStatement);
+                        int val = this.readBinaryCode(mask, Instruction.operandMask[i], binaryStatement);
+                        if (isPacked && countMaskChars(mask, Instruction.operandMask[i]) == 4
+                                && isExampleRegisterOperand(instr, i)) {
+                            val <<= 1;
+                        }
+                        this.operands[i] = val;
                         this.numOperands++;
                     }
                 }
@@ -437,9 +443,20 @@ public class ProgramStatement implements Comparable<ProgramStatement> {
             this.insertBinaryCode(this.operands[1], Instruction.operandMask[1], errors);
             this.insertBinaryCode(toBranchImmediate(this.operands[2]), Instruction.operandMask[2], errors);
         } else {  // Everything else is normal
+            boolean isPacked = instruction instanceof rars.riscv.instructions.PackedSimdInstruction;
             for (int i = 0; i < this.numOperands; i++) {
                 if (this.machineStatement.indexOf(Instruction.operandMask[i]) != -1) {
-                    this.insertBinaryCode(this.operands[i], Instruction.operandMask[i], errors);
+                    int val = this.operands[i];
+                    if (isPacked && countMaskChars(this.machineStatement, Instruction.operandMask[i]) == 4
+                            && isExampleRegisterOperand((BasicInstruction) instruction, i)) {
+                        if ((val & 1) != 0) {
+                            errors.add(new ErrorMessage(this.sourceProgram, this.sourceLine, 0,
+                                    "Register pair operand must be an even-numbered register"));
+                            return;
+                        }
+                        val >>= 1;
+                    }
+                    this.insertBinaryCode(val, Instruction.operandMask[i], errors);
                 }
             }
         }
@@ -711,6 +728,35 @@ public class ProgramStatement implements Comparable<ProgramStatement> {
      * @param binaryStatement the binary statement to read from
      * @return the bits read pushed to the right
      */
+    private static int countMaskChars(String mask, char ch) {
+        int count = 0;
+        for (int i = 0; i < mask.length(); i++) {
+            if (mask.charAt(i) == ch) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean isExampleRegisterOperand(BasicInstruction instr, int operandIndex) {
+        TokenList tokens = instr.getTokenList();
+        if (tokens == null) {
+            return false;
+        }
+        int idx = 0;
+        for (int i = 1; i < tokens.size(); i++) {
+            TokenTypes type = tokens.get(i).getType();
+            if (type == TokenTypes.REGISTER_NAME || type == TokenTypes.REGISTER_NUMBER
+                    || TokenTypes.isIntegerTokenType(type)) {
+                if (idx == operandIndex) {
+                    return type == TokenTypes.REGISTER_NAME || type == TokenTypes.REGISTER_NUMBER;
+                }
+                idx++;
+            }
+        }
+        return false;
+    }
+
     private int readBinaryCode(String format, char mask, int binaryStatement) {
         int out = 0;
         for (int i = 0; i < 32; i++) {

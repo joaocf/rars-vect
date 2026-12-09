@@ -4,9 +4,15 @@ import rars.Globals;
 import rars.Settings;
 import rars.riscv.hardware.Register;
 import rars.riscv.hardware.RegisterFile;
+import rars.util.Observable;
 import rars.venus.NumberDisplayBaseChooser;
+import rars.venus.util.LaneMode;
+import rars.venus.util.ValueFormat;
 
+import javax.swing.*;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 public class RegistersWindow extends RegisterBlockWindow {
     /*
@@ -48,8 +54,134 @@ public class RegistersWindow extends RegisterBlockWindow {
                 /* pc   */  "program counter",
     };
 
+    private LaneMode windowLaneMode = LaneMode.SCALAR;
+    private final Map<Integer, LaneMode> laneOverrides = new HashMap<>();
+    private final JComboBox<LaneMode> laneSelector;
+
     public RegistersWindow() {
         super(getRegisters(), regToolTips, "Current 32 bit value");
+        JPanel bar = getFormatBar();
+        bar.add(new JLabel("Lanes:"));
+        laneSelector = new JComboBox<>(LaneMode.values());
+        laneSelector.setToolTipText("Display integer registers as packed SIMD lanes (right-click a row to override)");
+        laneSelector.addActionListener(e -> {
+            LaneMode selected = (LaneMode) laneSelector.getSelectedItem();
+            if (selected != null) {
+                windowLaneMode = selected;
+                adjustValueColumnWidth();
+                updateRegisters();
+            }
+        });
+        bar.add(laneSelector);
+    }
+
+    public LaneMode getWindowLaneMode() {
+        return windowLaneMode;
+    }
+
+    public void setWindowLaneMode(LaneMode mode) {
+        if (mode == null) {
+            mode = LaneMode.SCALAR;
+        }
+        windowLaneMode = mode;
+        if (laneSelector != null) {
+            laneSelector.setSelectedItem(mode);
+        }
+        adjustValueColumnWidth();
+        updateRegisters();
+    }
+
+    public Map<Integer, LaneMode> getLaneOverrides() {
+        return new HashMap<>(laneOverrides);
+    }
+
+    public void setLaneOverrides(Map<Integer, LaneMode> overrides) {
+        laneOverrides.clear();
+        if (overrides != null) {
+            laneOverrides.putAll(overrides);
+        }
+        adjustValueColumnWidth();
+        updateRegisters();
+    }
+
+    private LaneMode effectiveLane(int row) {
+        Register[] regs = getRegistersArray();
+        if (row < 0 || row >= regs.length || regs[row].getNumber() == -1) {
+            return LaneMode.SCALAR;
+        }
+        return laneOverrides.getOrDefault(row, windowLaneMode);
+    }
+
+    private void adjustValueColumnWidth() {
+        boolean anyPacked = windowLaneMode != LaneMode.SCALAR || !laneOverrides.isEmpty();
+        int targetWidth = anyPacked ? 260 : 120;
+        if (getTable().getColumnModel().getColumn(2).getPreferredWidth() < targetWidth || !anyPacked) {
+            getTable().getColumnModel().getColumn(2).setPreferredWidth(targetWidth);
+        }
+    }
+
+    @Override
+    protected String formatRowValue(int row, ValueFormat fmt, int globalBase) {
+        LaneMode lane = effectiveLane(row);
+        if (lane != LaneMode.SCALAR) {
+            String formatted = LaneMode.formatLanes(getRegistersArray(), row, lane, fmt, globalBase);
+            if (formatted != null) {
+                return formatted;
+            }
+        }
+        return super.formatRowValue(row, fmt, globalBase);
+    }
+
+    @Override
+    protected void populateRowContextMenu(JPopupMenu popup, int modelRow) {
+        Register[] regs = getRegistersArray();
+        if (modelRow < 0 || modelRow >= regs.length || regs[modelRow].getNumber() == -1) {
+            return;
+        }
+        boolean allowPair = (modelRow + 1 < regs.length && regs[modelRow + 1].getNumber() != -1);
+        LaneMode.addLaneMenuItems(
+                popup,
+                laneOverrides.get(modelRow),
+                allowPair,
+                mode -> {
+                    if (mode == null) {
+                        laneOverrides.remove(modelRow);
+                    } else {
+                        laneOverrides.put(modelRow, mode);
+                    }
+                    adjustValueColumnWidth();
+                    updateRegisterCell(modelRow);
+                },
+                !laneOverrides.isEmpty(),
+                () -> {
+                    laneOverrides.clear();
+                    adjustValueColumnWidth();
+                    updateRegisters();
+                }
+        );
+    }
+
+    @Override
+    protected boolean isRowEditable(int row) {
+        return effectiveLane(row) == LaneMode.SCALAR;
+    }
+
+    @Override
+    public void update(Observable observable, Object obj) {
+        super.update(observable, obj);
+        if (observable instanceof Register) {
+            Register reg = (Register) observable;
+            int num = reg.getNumber();
+            if (num >= 0) {
+                int partner = num ^ 1;
+                if (effectiveLane(num).isPair()) {
+                    updateRegisterCell(num);
+                }
+                if (effectiveLane(partner).isPair()) {
+                    updateRegisterCell(partner);
+                }
+            }
+        }
     }
 
     /*

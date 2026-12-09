@@ -113,7 +113,8 @@ public class Launch {
     private Options options;
     private boolean gui;
     private boolean simulate;
-    private boolean rv64;
+    private boolean rv64 = false;
+    private boolean pExt = false;
     private int displayFormat;
     private boolean verbose;  // display register name or address along with contents
     private boolean assembleProject; // assemble only the given file or all files in its directory
@@ -399,6 +400,10 @@ public class Launch {
                 rv64 = true;
                 continue;
             }
+            if (args[i].toLowerCase().equals("rvp") || args[i].toLowerCase().equals("pext")) {
+                pExt = true;
+                continue;
+            }
             if (args[i].toLowerCase().equals("ic")) { // added 19-Jul-2012 DPS
                 countInstructions = true;
                 continue;
@@ -463,6 +468,8 @@ public class Launch {
 
         Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.RV64_ENABLED,rv64);
         InstructionSet.rv64 = rv64;
+        Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.P_EXTENSION_ENABLED, pExt);
+        InstructionSet.pExt = pExt;
         Globals.instructionSet.populate();
 
         File mainFile = new File(filenameList.get(0)).getAbsoluteFile();// First file is "main" file
@@ -760,6 +767,7 @@ public class Launch {
         out.println("     sm  -- start execution at statement with global label main, if defined");
         out.println("    smc  -- Self Modifying Code - Program can write and branch to either text or data segment");
         out.println("    rv64 -- Enables 64 bit assembly and executables (Not fully compatible with rv32)");
+        out.println("     rvp -- Enables RISC-V Packed SIMD (P) extension (alias: pext)");
         out.println("    <n>  -- where <n> is an integer maximum count of steps to simulate.");
         out.println("            If 0, negative or not specified, there is no maximum.");
         out.println(" x<reg>  -- where <reg> is number or name (e.g. 5, t3, f10) of register whose ");

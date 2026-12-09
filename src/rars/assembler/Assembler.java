@@ -10,8 +10,13 @@ import rars.util.Binary;
 import rars.util.SystemIO;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.Set;
 
 
 /*
@@ -52,7 +57,36 @@ import java.util.Collections;
  **/
 
 public class Assembler {
+    private static final Set<String> M_EXT_OPS = new HashSet<>(Arrays.asList(
+            "mul", "mulh", "mulhsu", "mulhu", "div", "divu", "rem", "remu",
+            "mulw", "divw", "divuw", "remw", "remuw"
+    ));
+
+    private static final class ArchState {
+        boolean pExt = false;
+        boolean vExt = true;
+        boolean vFloat = true;
+        boolean mExt = true;
+        boolean fExt = true;
+        boolean dExt = true;
+        boolean zicsrExt = true;
+
+        ArchState copy() {
+            ArchState c = new ArchState();
+            c.pExt = pExt;
+            c.vExt = vExt;
+            c.vFloat = vFloat;
+            c.mExt = mExt;
+            c.fExt = fExt;
+            c.dExt = dExt;
+            c.zicsrExt = zicsrExt;
+            return c;
+        }
+    }
+
     private ErrorList errors;
+    private ArchState currentArch = new ArchState();
+    private final Deque<ArchState> archStack = new ArrayDeque<>();
     private boolean inDataSegment; // status maintained by parser
     private boolean inMacroSegment; // status maintained by parser, true if in
     // macro definition segment
@@ -135,6 +169,8 @@ public class Assembler {
             // sourceList is an ArrayList of String objects, one per source line.
             // tokenList is an ArrayList of TokenList objects, one per source line;
             // each ArrayList in tokenList consists of Token objects.
+            this.currentArch = new ArchState();
+            this.archStack.clear();
             ArrayList<SourceLine> sourceLineList = fileCurrentlyBeingAssembled.getSourceLineList();
             ArrayList<TokenList> tokenList = fileCurrentlyBeingAssembled.getTokenList();
             ArrayList<ProgramStatement> parsedList = fileCurrentlyBeingAssembled.createParsedList();
@@ -762,6 +798,10 @@ public class Assembler {
                 }
                 globalDeclarationList.add(label);
             }
+        } else if (direct == Directives.OPTION) {
+            handleOptionDirective(tokens, token, errors);
+        } else if (direct == Directives.ATTRIBUTE) {
+            handleAttributeDirective(tokens, token, errors);
         } else {
             errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(), token
                     .getStartPos(), "\"" + token.getValue()
@@ -836,9 +876,210 @@ public class Assembler {
             this.errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
                     token.getStartPos(), "Internal Assembler error: \"" + token.getValue()
                     + "\" tokenized OPERATOR then not recognized"));
+            return null;
+        }
+        String opLower = token.getValue().toLowerCase();
+        if (!rars.riscv.InstructionSet.pExt && !this.currentArch.pExt) {
+            ArrayList<Instruction> filtered = new ArrayList<>();
+            boolean sawPacked = false;
+            for (Instruction candidate : inst) {
+                if (candidate instanceof rars.riscv.instructions.PackedSimdInstruction) {
+                    sawPacked = true;
+                } else {
+                    filtered.add(candidate);
+                }
+            }
+            if (sawPacked && filtered.isEmpty()) {
+                this.errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
+                        token.getStartPos(), "\"" + token.getValue()
+                        + "\" requires the Packed SIMD (P) extension (enable in Settings, pass 'rvp', or add '.option arch, +p')"));
+                return null;
+            }
+            if (sawPacked) {
+                inst = filtered;
+            }
+        }
+        if (opLower.startsWith("v")) {
+            if (!this.currentArch.vExt) {
+                this.errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
+                        token.getStartPos(), "\"" + token.getValue()
+                        + "\" requires the RVV extension (disabled by '.option arch' or '.attribute arch')"));
+                return null;
+            }
+            if (!this.currentArch.vFloat && (opLower.startsWith("vf") || opLower.startsWith("vmf"))) {
+                this.errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
+                        token.getStartPos(), "\"" + token.getValue()
+                        + "\" requires Zve32f/V (disabled under Zve32x-only mode)"));
+                return null;
+            }
+        }
+        if (!this.currentArch.mExt && M_EXT_OPS.contains(opLower)) {
+            this.errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
+                    token.getStartPos(), "\"" + token.getValue()
+                    + "\" requires the M extension"));
+            return null;
+        }
+        if (!this.currentArch.zicsrExt && opLower.startsWith("csr")) {
+            this.errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
+                    token.getStartPos(), "\"" + token.getValue()
+                    + "\" requires the Zicsr extension"));
+            return null;
+        }
+        if (opLower.startsWith("f") && !opLower.startsWith("fence")) {
+            boolean isDouble = opLower.equals("fld") || opLower.equals("fsd")
+                    || opLower.contains(".d.") || opLower.endsWith(".d");
+            if (isDouble && !this.currentArch.dExt) {
+                this.errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
+                        token.getStartPos(), "\"" + token.getValue()
+                        + "\" requires the D (double-precision FP) extension"));
+                return null;
+            }
+            if (!isDouble && !this.currentArch.fExt) {
+                this.errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
+                        token.getStartPos(), "\"" + token.getValue()
+                        + "\" requires the F (single-precision FP) extension"));
+                return null;
+            }
         }
         return inst;
     } // matchInstruction()
+
+    private void handleOptionDirective(TokenList tokens, Token token, ErrorList errors) {
+        if (tokens.size() < 2) {
+            return;
+        }
+        String sub = tokens.get(1).getValue().toLowerCase();
+        if ("push".equals(sub)) {
+            this.archStack.push(this.currentArch.copy());
+        } else if ("pop".equals(sub)) {
+            if (this.archStack.isEmpty()) {
+                errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
+                        token.getStartPos(), "\".option pop\" without matching \".option push\"."));
+            } else {
+                this.currentArch = this.archStack.pop();
+            }
+        } else if ("rvp".equals(sub)) {
+            this.currentArch.pExt = true;
+        } else if ("relax".equals(sub) || "norelax".equals(sub) || "pic".equals(sub)
+                || "nopic".equals(sub) || "norvc".equals(sub)) {
+            // Accepted as harmless no-ops for GNU/LLVM assembly compatibility
+        } else if ("rvc".equals(sub)) {
+            errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
+                    token.getStartPos(), "Compressed (C) extension (\".option rvc\") is not supported in RARS-VECT."));
+        } else if ("arch".equals(sub) && tokens.size() >= 3) {
+            StringBuilder spec = new StringBuilder();
+            for (int i = 2; i < tokens.size(); i++) {
+                String val = tokens.get(i).getValue();
+                if (!",".equals(val)) {
+                    spec.append(val.trim());
+                }
+            }
+            for (String part : spec.toString().split("[,\\s]+|(?=[+-])")) {
+                String item = part.trim().toLowerCase();
+                if (item.isEmpty()) {
+                    continue;
+                }
+                boolean enable = item.startsWith("+");
+                boolean disable = item.startsWith("-");
+                if (!enable && !disable) {
+                    applyAttributeArchString(item, token, errors);
+                    continue;
+                }
+                String ext = item.substring(1);
+                if ("p".equals(ext)) {
+                    this.currentArch.pExt = enable;
+                } else if ("v".equals(ext)) {
+                    this.currentArch.vExt = enable;
+                    this.currentArch.vFloat = enable;
+                } else if ("zve32f".equals(ext)) {
+                    this.currentArch.vExt = enable;
+                    this.currentArch.vFloat = enable;
+                } else if ("zve32x".equals(ext)) {
+                    this.currentArch.vExt = enable;
+                    this.currentArch.vFloat = false;
+                } else if ("m".equals(ext) || "zmmul".equals(ext)) {
+                    this.currentArch.mExt = enable;
+                } else if ("f".equals(ext)) {
+                    this.currentArch.fExt = enable;
+                } else if ("d".equals(ext)) {
+                    this.currentArch.dExt = enable;
+                } else if ("zicsr".equals(ext)) {
+                    this.currentArch.zicsrExt = enable;
+                } else if ("i".equals(ext) || "zifencei".equals(ext)) {
+                    // Base I / Zifencei always present
+                } else if (enable) {
+                    errors.add(new ErrorMessage(token.getSourceProgram(), token.getSourceLine(),
+                            token.getStartPos(), "Extension \"+" + ext + "\" is not supported in RARS-VECT."));
+                }
+            }
+        }
+    }
+
+    private void handleAttributeDirective(TokenList tokens, Token token, ErrorList errors) {
+        if (tokens.size() >= 3 && "arch".equalsIgnoreCase(tokens.get(1).getValue())) {
+            String raw = tokens.get(2).getValue();
+            if (raw.length() >= 2 && raw.startsWith("\"") && raw.endsWith("\"")) {
+                raw = raw.substring(1, raw.length() - 1);
+            }
+            applyAttributeArchString(raw, token, errors);
+        }
+    }
+
+    private void applyAttributeArchString(String arch, Token token, ErrorList errors) {
+        if (arch == null || arch.isEmpty()) {
+            return;
+        }
+        String lower = arch.toLowerCase();
+        String[] parts = lower.split("_");
+        String base = parts[0];
+        if (base.startsWith("rv64") && !rars.riscv.InstructionSet.rv64) {
+            errors.add(new ErrorMessage(ErrorMessage.WARNING, token.getSourceProgram(), token.getSourceLine(),
+                    token.getStartPos(), "\".attribute arch\" specifies rv64 while RV64 mode is disabled."));
+        } else if (base.startsWith("rv32") && rars.riscv.InstructionSet.rv64) {
+            errors.add(new ErrorMessage(ErrorMessage.WARNING, token.getSourceProgram(), token.getSourceLine(),
+                    token.getStartPos(), "\".attribute arch\" specifies rv32 while RV64 mode is enabled."));
+        }
+
+        if (base.startsWith("rv32") || base.startsWith("rv64")) {
+            String exts = base.substring(4);
+            boolean hasG = exts.indexOf('g') >= 0;
+            this.currentArch.mExt = hasG || exts.indexOf('m') >= 0;
+            this.currentArch.fExt = hasG || exts.indexOf('f') >= 0;
+            this.currentArch.dExt = hasG || exts.indexOf('d') >= 0;
+            this.currentArch.vExt = exts.indexOf('v') >= 0;
+            this.currentArch.vFloat = this.currentArch.vExt;
+            this.currentArch.pExt = exts.indexOf('p') >= 0;
+            this.currentArch.zicsrExt = true;
+            if (exts.indexOf('c') >= 0) {
+                errors.add(new ErrorMessage(ErrorMessage.WARNING, token.getSourceProgram(), token.getSourceLine(),
+                        token.getStartPos(), "Compressed (C) extension in \"" + arch + "\" is not supported in RARS-VECT."));
+            }
+            if (exts.indexOf('a') >= 0) {
+                errors.add(new ErrorMessage(ErrorMessage.WARNING, token.getSourceProgram(), token.getSourceLine(),
+                        token.getStartPos(), "Atomic (A) extension in \"" + arch + "\" is not supported in RARS-VECT."));
+            }
+        }
+
+        for (int i = 1; i < parts.length; i++) {
+            String part = parts[i];
+            if ("p".equals(part) || part.startsWith("p0") || part.startsWith("p1")) {
+                this.currentArch.pExt = true;
+            } else if ("v".equals(part) || part.startsWith("zve32f")) {
+                this.currentArch.vExt = true;
+                this.currentArch.vFloat = true;
+            } else if (part.startsWith("zve32x")) {
+                this.currentArch.vExt = true;
+                this.currentArch.vFloat = false;
+            } else if (part.startsWith("zicsr")) {
+                this.currentArch.zicsrExt = true;
+            } else if (part.startsWith("zmmul")) {
+                this.currentArch.mExt = true;
+            } else if (part.startsWith("zve64")) {
+                errors.add(new ErrorMessage(ErrorMessage.WARNING, token.getSourceProgram(), token.getSourceLine(),
+                        token.getStartPos(), "Extension \"" + part + "\" (64-bit vector elements) is not supported in RARS-VECT."));
+            }
+        }
+    }
 
     // //////////////////////////////////////////////////////////////////////////////////
     // Processes the .word/.half/.byte/.float/.double directive.

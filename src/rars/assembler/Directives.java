@@ -67,6 +67,8 @@ public final class Directives {
     /*  INCLUDE added by DPS 11 Jan 2013 */
     public static final Directives INCLUDE = new Directives(".include", "Insert the contents of the specified file.  Put filename in quotes.");
     public static final Directives SECTION = new Directives(".section", "Allows specifying sections without .text or .data directives. Included for gcc comparability");
+    public static final Directives OPTION = new Directives(".option", "Set assembler options such as '.option arch, +p' or '.option arch, -p'");
+    public static final Directives ATTRIBUTE = new Directives(".attribute", "Set ELF attribute such as '.attribute arch, \"rv32imfdp\"'");
 
     private String descriptor;
     private String description; // help text

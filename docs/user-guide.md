@@ -57,7 +57,7 @@ The right-hand **Registers** pane contains four tabs:
 
 | Tab | Contents | Notes |
 | --- | --- | --- |
-| **Registers** | `x0`–`x31` and `pc` | 32-bit integer registers |
+| **Registers** | `x0`–`x31` and `pc` | 32-bit integer registers; **Lanes** selector & right-click overrides (`Scalar`, `4 x 8-bit`, `2 x 16-bit`, `Pair 8 x 8-bit`, `Pair 4 x 16-bit`, `Pair 2 x 32-bit`) |
 | **Floating Point** | `f0`–`f31` | 32-bit/64-bit FP registers |
 | **Control and Status** | CSRs including `vl`, `vtype`, `vlenb`, `vstart`, `vxsat`, `vxrm`, `vcsr` | Hover over names for tooltips |
 | **Vector** | `v0`–`v31` | Selectable **SEW** (`Auto`, `e8`, `e16`, `e32`) and **Fmt** (`Hexadecimal`, `Signed Decimal`, `Unsigned Decimal`, `ASCII`, `Float`) |
@@ -83,10 +83,18 @@ All tables in the **Execute** and **Registers** panes (**Text Segment**, **Data 
 
 | Menu Item | Purpose |
 | --- | --- |
+| **Settings → Enable Packed SIMD (P) Extension** | Enable unratified RV32 Packed SIMD (`P`) instructions on integer GPRs (can also be enabled per-file via `.option arch, +p` or CLI `rvp`). |
 | **Settings → Vector VLEN** | Choose vector register length (`64`, `128`, `256`, or `512` bits). Updates `vlenb` (`VLEN/8`) immediately. |
 | **Settings → Fonts...** | Configure font family, style, and size independently for Editor, Tables & Registers (Even/Odd rows), Highlighted Code/Data/Register, and Messages & Console. |
 | **Settings → Highlighting...** | Customize highlight colors and toggle data/register write highlighting. |
 | **Settings → Instruction Trace...** | Enable/disable execution tracing, toggle **Log only memory accesses**, and set **Maximum trace entries** (`1` to `1,000,000`, default `10000`). |
+
+## Assembler Arch Directives
+Assembly files can declare or scope ISA extensions directly:
+- `.option arch, +p` / `-p`, `+v` / `-v`, `+zve32x` / `+zve32f`, `+m`/`-m`, `+f`/`-f`, `+d`/`-d`, `+zicsr`/`-zicsr`
+- `.option push` / `.option pop` to save and restore extension state around routines or `.include`s
+- `.option relax`, `norelax`, `pic`, `nopic`, `norvc` (accepted for GCC/LLVM compatibility; `.option rvc` reports an error)
+- `.attribute arch, "rv32imfd_zve32f_p"` (also accepts `rv32i*` / `rv64i*` strings and warns on unsupported extensions or RV32/RV64 mismatch)
 
 ## Execution Trace Tab
 When **Instruction Trace** is enabled, the **Trace** tab at the bottom of the IDE displays:

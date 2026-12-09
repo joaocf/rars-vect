@@ -6,7 +6,9 @@ RARS-VECT 1.2 -- RISC-V Assembler and Runtime Simulator (RVV 1.0)
 ## Features
 
   - **RISC-V RV32IMFDN + RVV 1.0 (`Zve32x`/`Zve32f`)**: 32-bit scalar + single-precision/double-precision FP + 32-bit vector (`ELEN = 32`, configurable `VLEN` of `64`, `128`, `256`, or `512` bits).
-  - **Vector Register & CSR Views**: Dedicated **Vector** tab (`v0`–`v31`) with selectable element width (`Auto`, `e8`, `e16`, `e32`) and format (`Hexadecimal`, `Signed Decimal`, `Unsigned Decimal`, `ASCII`, `Float`), plus vector CSRs (`vl`, `vtype`, `vlenb`, `vstart`, `vxsat`, `vxrm`, `vcsr`).
+  - **Optional Packed SIMD (`P`) Extension (Draft)**: Experimental RV32 packed 8-bit/16-bit/32-bit and even-register-pair 64-bit SIMD instructions (`pli.*`, `padd.*`, `psadd.*`, `paadd.*`, `pmulq.*`, `pm2add.*`, `pm4add.*`, `psati.*`, etc.) enabled via **Settings → Enable Packed SIMD (P) Extension**, CLI `rvp`, or `.option arch, +p` / `.attribute arch, "rv32imfdp"`.
+  - **Assembler Arch Directives**: `.option arch` (`+p`/`-p`, `+v`/`-v`, `+zve32x`/`+zve32f`, `+m`/`-m`, `+f`/`-f`, `+d`/`-d`, `+zicsr`/`-zicsr`), `.option push`/`.option pop`, `.option relax`/`pic`/`norvc`, and `.attribute arch, "..."`.
+  - **Vector & Packed SIMD Register Views**: Dedicated **Vector** tab (`v0`–`v31`) with selectable element width (`Auto`, `e8`, `e16`, `e32`) and format (`Hexadecimal`, `Signed Decimal`, `Unsigned Decimal`, `ASCII`, `Float`), vector CSRs (`vl`, `vtype`, `vlenb`, `vstart`, `vxsat`, `vxrm`, `vcsr`), plus a **Lanes** selector (`Scalar`, `4 x 8-bit`, `2 x 16-bit`, and register-pair `8 x 8-bit`, `4 x 16-bit`, `2 x 32-bit`) and per-row overrides in **Registers**.
   - **GUI & Table Enhancements**:
     - Per-window value format selectors (**Hexadecimal**, **Signed Decimal**, **Unsigned Decimal**, **ASCII**, plus **Float** where applicable) and per-value right-click format overrides across **Data Segment** and all register tabs.
     - Persistent app state (window arrangement, format choices, and open working files) with **File → Save App State / Restore Saved State / Reset Window Layout** and **File → Open Recent**.
@@ -22,6 +24,7 @@ RARS-VECT 1.2 -- RISC-V Assembler and Runtime Simulator (RVV 1.0)
 
   - **User Guide**: [docs/user-guide.md](docs/user-guide.md) | [docs/user-guide.html](docs/user-guide.html) | [docs/user-guide.pdf](docs/user-guide.pdf)
   - **RVV Examples**: [examples/rvv/](examples/rvv/) (`vec_add.s`, `vec_saxpy.s`, `vec_dot_product.s`, `vec_masked_clamp.s`)
+  - **Packed SIMD (`P`) Examples**: [examples/p/](examples/p/) (`p_byte_add_sat.s`, `p_dot_product.s`, `p_q15_filter.s`, `p_pair_simd.s`)
   - **In-App Help**: Accessible via **Help → Help...** inside the IDE.
 
 ## Download & Build
