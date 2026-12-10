@@ -97,26 +97,3 @@ Because every `FETCH` delimits an instruction and all following `READ`/`WRITE` e
 1. **Fetch before Data**: For each executed instruction, `FETCH` is recorded immediately *before* `instruction.simulate(statement)` runs.
 2. **Data Accesses**: During `instruction.simulate(statement)`, `InstructionTrace.isActive()` is `true`, so `Memory.java` logs every data `READ` and `WRITE` (including each element of RVV unit-stride, strided, indexed, or segment loads/stores, and `P`-extension 64-bit pair loads/stores) in execution order.
 3. **Text Segment**: `Memory.inTextSegment(address)` continues to be filtered out in `recordMemoryAccess(...)` because instruction fetches are already logged as `FETCH`.
-4. **Faults / Exceptions**: If an instruction raises a trap during `simulate(...)`, `FETCH` has already been logged (matching hardware behavior where the instruction was fetched before faulting), and `InstructionTrace.setActive(false)` is restored in a `finally` block.
-
----
-
-## 4. Suggested `rars-vect` Implementation Notes
-
-- **`InstructionTrace.java`**:
-  Add `recordFetch(int pc, ProgramStatement statement)`:
-  ```java
-  public synchronized void recordFetch(int pc, ProgramStatement statement) {
-      String hexPc = Binary.intToHexString(pc);
-      String hexCode = Binary.intToHexString(statement.getBinaryStatement());
-      String asm = statement.getBasicAssemblyStatement();
-      appendEntry(String.format("%6d  FETCH  addr=%s  len=4  val=%s  %s",
-              totalCount + 1, hexPc, hexCode, asm != null ? asm : ""));
-  }
-  ```
-- **`Simulator.java`**:
-  When combined I+D trace mode is enabled:
-  1. Call `InstructionTrace.getInstance().recordFetch(pc, statement);`
-  2. Set `InstructionTrace.getInstance().setActive(true);` around `instruction.simulate(statement);` (with `setActive(false)` in `finally`).
-- **Settings / UI**:
-  Add a trace mode selector (e.g., **Instructions only**, **Memory accesses only**, **Instructions + Memory (I+D)**) in `Settings` and `SettingsTraceAction`.
