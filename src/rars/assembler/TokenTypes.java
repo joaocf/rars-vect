@@ -204,6 +204,11 @@ public enum TokenTypes {
             // NO ACTION -- exception suppressed
         }
 
+        // Numeric local label references: e.g. 1f, 1b, 0f, 0b (checked after 0b... binary literals)
+        if (isNumericLocalLabelRef(value)) {
+            return TokenTypes.IDENTIFIER;
+        }
+
         // See if it is a real (fixed or floating point) number.  Note that parseDouble()
         // accepts integer values but if it were an integer literal we wouldn't get this far.
         if (value.equals("Inf") || value.equals("NaN")) return TokenTypes.REAL_NUMBER;
@@ -284,6 +289,23 @@ public enum TokenTypes {
             index++;
         }
         return result;
+    }
+
+    public static boolean isNumericLocalLabelRef(String value) {
+        if (value == null || value.length() < 2) {
+            return false;
+        }
+        char last = Character.toLowerCase(value.charAt(value.length() - 1));
+        if (last != 'f' && last != 'b') {
+            return false;
+        }
+        for (int i = 0; i < value.length() - 1; i++) {
+            char c = value.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
     }
 
 }

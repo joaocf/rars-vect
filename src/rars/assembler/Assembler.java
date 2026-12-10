@@ -15,7 +15,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 
@@ -176,6 +178,8 @@ public class Assembler {
             ArrayList<ProgramStatement> parsedList = fileCurrentlyBeingAssembled.createParsedList();
             // each file keeps its own macro definitions
             MacroPool macroPool = fileCurrentlyBeingAssembled.createMacroPool();
+            // Rewrite numeric (1:, 1f, 1b) and dot-scoped (.loop:) local labels
+            rewriteLocalLabels(tokenList);
             // FIRST PASS OF ASSEMBLER VERIFIES SYNTAX, GENERATES SYMBOL TABLE,
             // INITIALIZES DATA SEGMENT
             ArrayList<ProgramStatement> statements;
@@ -574,6 +578,105 @@ public class Assembler {
     }
 
     // //////////////////////////////////////////////////////////////////////////////////
+    private void rewriteLocalLabels(ArrayList<TokenList> tokenList) {
+        int n = tokenList.size();
+        Map<String, Integer> numericCounts = new HashMap<>();
+        Map<String, Integer> dotCounts = new HashMap<>();
+        String[] lineNumericDef = new String[n];
+        int[] lineNumericIdx = new int[n];
+        String[] lineDotDef = new String[n];
+        String[] lineScope = new String[n];
+        String currentScope = "$root";
+
+        for (int i = 0; i < n; i++) {
+            TokenList tl = tokenList.get(i);
+            lineScope[i] = currentScope;
+            if (tl.size() >= 2 && tl.get(1).getType() == TokenTypes.COLON) {
+                Token t0 = tl.get(0);
+                String val = t0.getValue();
+                if (TokenTypes.isIntegerTokenType(t0.getType()) && isAllDigits(val)) {
+                    int idx = numericCounts.getOrDefault(val, 0);
+                    numericCounts.put(val, idx + 1);
+                    lineNumericDef[i] = val;
+                    lineNumericIdx[i] = idx;
+                    tl.set(0, new Token(TokenTypes.IDENTIFIER, "$.L_" + val + "_" + idx,
+                            t0.getSourceProgram(), t0.getSourceLine(), t0.getStartPos()));
+                } else if (t0.getType() == TokenTypes.IDENTIFIER || t0.getType() == TokenTypes.OPERATOR) {
+                    if (val.startsWith(".")) {
+                        dotCounts.merge(val, 1, Integer::sum);
+                        lineDotDef[i] = val;
+                    } else {
+                        currentScope = val;
+                        lineScope[i] = currentScope;
+                    }
+                }
+            }
+        }
+
+        Map<String, Set<String>> scopeDotLabels = new HashMap<>();
+        for (int i = 0; i < n; i++) {
+            String dotName = lineDotDef[i];
+            if (dotName != null && dotCounts.getOrDefault(dotName, 0) > 1) {
+                Token t0 = tokenList.get(i).get(0);
+                String mangled = lineScope[i] + "$" + dotName;
+                tokenList.get(i).set(0, new Token(TokenTypes.IDENTIFIER, mangled,
+                        t0.getSourceProgram(), t0.getSourceLine(), t0.getStartPos()));
+                scopeDotLabels.computeIfAbsent(lineScope[i], k -> new HashSet<>()).add(dotName);
+            }
+        }
+
+        Map<String, Integer> currentNumericIdx = new HashMap<>();
+        for (int i = 0; i < n; i++) {
+            if (lineNumericDef[i] != null) {
+                currentNumericIdx.put(lineNumericDef[i], lineNumericIdx[i]);
+            }
+            TokenList tl = tokenList.get(i);
+            Set<String> localDots = scopeDotLabels.getOrDefault(lineScope[i], Collections.emptySet());
+            for (int j = 0; j < tl.size(); j++) {
+                Token t = tl.get(j);
+                if (t.getType() != TokenTypes.IDENTIFIER) {
+                    continue;
+                }
+                String val = t.getValue();
+                if (TokenTypes.isNumericLocalLabelRef(val)) {
+                    String num = val.substring(0, val.length() - 1);
+                    char dir = Character.toLowerCase(val.charAt(val.length() - 1));
+                    Integer cur = currentNumericIdx.get(num);
+                    Integer targetIdx = null;
+                    if (dir == 'b') {
+                        targetIdx = cur;
+                    } else {
+                        int next = (cur == null ? 0 : cur + 1);
+                        if (next < numericCounts.getOrDefault(num, 0)) {
+                            targetIdx = next;
+                        }
+                    }
+                    if (targetIdx != null) {
+                        tl.set(j, new Token(TokenTypes.IDENTIFIER, "$.L_" + num + "_" + targetIdx,
+                                t.getSourceProgram(), t.getSourceLine(), t.getStartPos()));
+                    }
+                } else if (val.startsWith(".") && localDots.contains(val)
+                        && !(j == 0 && tl.size() >= 2 && tl.get(1).getType() == TokenTypes.COLON)) {
+                    tl.set(j, new Token(TokenTypes.IDENTIFIER, lineScope[i] + "$" + val,
+                            t.getSourceProgram(), t.getSourceLine(), t.getStartPos()));
+                }
+            }
+        }
+    }
+
+    private static boolean isAllDigits(String s) {
+        if (s == null || s.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // Parse and record label, if there is one. Note the identifier and its colon are
     // two separate tokens, since they may be separated by spaces in source code.
     private boolean parseAndRecordLabel(TokenList tokens) {

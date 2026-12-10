@@ -78,6 +78,72 @@ public class Test {
         checkPackedSimd();
         checkConditionalBreakpoints();
         checkScripting();
+        checkLocalLabels();
+    }
+
+    public static void checkLocalLabels() {
+        try {
+            File tmp = File.createTempFile("rars_local_labels_", ".s");
+            tmp.deleteOnExit();
+            try (PrintWriter pw = new PrintWriter(tmp)) {
+                pw.println(".data");
+                pw.println(".unique_data: .word 7");
+                pw.println(".text");
+                pw.println(".globl main");
+                pw.println("main:");
+                pw.println("    li a0, 0");
+                pw.println("    li t0, 3");
+                pw.println("1:");
+                pw.println("    addi a0, a0, 1");
+                pw.println("    addi t0, t0, -1");
+                pw.println("    bnez t0, 1b");
+                pw.println("    beqz t0, 1f");
+                pw.println("    addi a0, a0, 100");
+                pw.println("1:");
+                pw.println("    jal ra, func_a");
+                pw.println("    jal ra, func_b");
+                pw.println("    lw t1, .unique_data");
+                pw.println("    add a0, a0, t1");
+                pw.println("    li a7, 93");
+                pw.println("    ecall");
+                pw.println("func_a:");
+                pw.println("    li t0, 2");
+                pw.println(".loop:");
+                pw.println("    addi a0, a0, 10");
+                pw.println("    addi t0, t0, -1");
+                pw.println("    bnez t0, .loop");
+                pw.println("    beqz zero, .done");
+                pw.println("    addi a0, a0, 100");
+                pw.println(".done:");
+                pw.println("    ret");
+                pw.println("func_b:");
+                pw.println("    li t0, 2");
+                pw.println(".loop:");
+                pw.println("    addi a0, a0, 100");
+                pw.println("    addi t0, t0, -1");
+                pw.println("    bnez t0, .loop");
+                pw.println("    beqz zero, .done");
+                pw.println("    addi a0, a0, 1000");
+                pw.println(".done:");
+                pw.println("    ret");
+            }
+            Options opt = new Options();
+            opt.startAtMain = true;
+            opt.maxSteps = 1000;
+            Program p = new Program(opt);
+            p.assemble(tmp.getAbsolutePath());
+            p.setup(null, "");
+            Simulator.Reason r = p.simulate();
+            int res = p.getRegisterValue("a0");
+            // 3 (from 1b) + 2*10 (func_a) + 2*100 (func_b) + 7 (.unique_data) = 230
+            if (r != Simulator.Reason.NORMAL_TERMINATION || res != 230) {
+                System.out.println("Local labels test failed: reason=" + r + ", a0=" + res);
+                System.exit(1);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.exit(1);
+        }
     }
 
     public static void checkScripting() {
