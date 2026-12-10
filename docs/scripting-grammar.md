@@ -30,6 +30,9 @@ command         = help_cmd
                 | break_cmd
                 | unbreak_cmd
                 | clearbreaks_cmd
+                | breaks_cmd
+                | breakhits_cmd
+                | resetbreaks_cmd
                 | run_cmd
                 | step_cmd
                 | reset_cmd
@@ -37,6 +40,15 @@ command         = help_cmd
                 | mem_cmd
                 | print_cmd
                 | source_cmd
+                | set_cmd
+                | unset_cmd
+                | caps_cmd
+                | cap_cmd
+                | if_block
+                | while_block
+                | foreach_block
+                | breakloop_cmd
+                | continue_cmd
                 | ext_cmd ;
 
 help_cmd        = "help" [ WS ident ] ;
@@ -48,6 +60,9 @@ break_cmd       = ( "break" | "b" ) WS target
                   [ WS "count" WS int_lit ] ;
 unbreak_cmd     = "unbreak" WS target ;
 clearbreaks_cmd = "clearbreaks" ;
+breaks_cmd      = ( "breaks" | "listbreaks" ) [ WS target ] ;
+breakhits_cmd   = "breakhits" WS target [ WS "reset" ] ;
+resetbreaks_cmd = "resetbreaks" ;
 
 run_cmd         = ( "run" | "r" ) [ WS int_lit ] ;
 step_cmd        = ( "step" | "s" ) [ WS int_lit ] ;
@@ -60,6 +75,24 @@ print_cmd       = ( "print" | "p" ) [ "/" fmt_spec ] WS ( string_lit | val_expr 
 fmt_spec        = "x" | "d" | "u" | "b" ;
 
 source_cmd      = "source" WS file_arg ;
+set_cmd         = "set" WS var_name ( WS "=" WS | WS ) ( string_lit | val_expr ) ;
+unset_cmd       = "unset" WS var_name ;
+caps_cmd        = "caps" ;
+cap_cmd         = "cap" WS ident ;
+
+if_block        = "if" WS bool_expr NEWLINE block_body
+                  { "elif" WS bool_expr NEWLINE block_body }
+                  [ "else" NEWLINE block_body ]
+                  "endif" ;
+while_block     = "while" WS bool_expr NEWLINE block_body "endwhile" ;
+foreach_block   = "foreach" WS var_name WS "in" WS foreach_spec NEWLINE block_body "endforeach" ;
+foreach_spec    = "regs" | "xregs" | "fregs" | "vregs" | "csrs" | "allregs"
+                | int_lit ".." int_lit
+                | item_token { WS item_token } ;
+block_body      = { line NEWLINE } ;
+breakloop_cmd   = "breakloop" ;
+continue_cmd    = "continue" ;
+
 ext_cmd         = ident { WS arg_token } ;   (* custom commands via ScriptEngine.registerCommand *)
 ```
 
@@ -76,6 +109,12 @@ Address resolution for `target` proceeds in order:
 2. Global or local assembler symbol table lookup (`Globals.symbolTable`, `Globals.program`, or headless `Program`).
 3. Value expression evaluation (`val_expr`).
 
+### Variables & Interpolation
+
+- `set <var> [=] <expr|"text">` assigns an integer or string variable.
+- `$var` and `${var}` are expanded at execution time whenever `var` is a defined script variable. Undefined `$name` tokens (such as `$t0`) are preserved for register resolution.
+- `foreach <var> in ...` binds `<var>` for each iteration and restores its previous value (or unsets it) when the loop exits.
+
 ---
 
 ## 3. Expression Grammar (`bool_expr` & `val_expr`)
@@ -87,15 +126,22 @@ bool_expr       = or_expr ;
 or_expr         = and_expr { "||" and_expr } ;
 and_expr        = cmp_expr { "&&" cmp_expr } ;
 cmp_expr        = "(" cmp_expr ")"
-                | val_expr cmp_op val_expr ;
+                | "!" cmp_expr
+                | val_expr cmp_op val_expr
+                | val_expr ;                           (* truthy: val_expr != 0 in if/while *)
 cmp_op          = "==" | "!=" | "<" | "<=" | ">" | ">="
                 | "<u" | "<=u" | ">u" | ">=u" ;
 
 val_expr        = "(" val_expr ")"
+                | cap_expr
+                | breakhits_expr
                 | mem_deref
                 | reg_name
                 | label_ident
                 | int_lit ;
+
+cap_expr        = "cap" "(" ident ")" ;
+breakhits_expr  = "breakhits" "(" target ")" ;
 
 mem_deref       = mem_kw "[" addr_expr "]"
                 | "*(" addr_expr ")" ;

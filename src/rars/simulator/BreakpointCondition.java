@@ -20,6 +20,7 @@ public final class BreakpointCondition {
     private final String expression;
     private final int hitCount;
     private int currentHits = 0;
+    private int totalHits = 0;
     private final ExprNode compiled;
 
     public BreakpointCondition(String expression, int hitCount) {
@@ -43,19 +44,45 @@ public final class BreakpointCondition {
         return currentHits;
     }
 
+    public int getTotalHits() {
+        return totalHits;
+    }
+
     public void resetHits() {
         currentHits = 0;
+        totalHits = 0;
     }
 
     public boolean isTrivial() {
         return expression.isEmpty() && hitCount == 1;
     }
 
+    private static java.util.function.ToIntFunction<String> capabilityResolver;
+    private static java.util.function.ToIntFunction<String> breakpointHitsResolver;
+
+    public static void setCapabilityResolver(java.util.function.ToIntFunction<String> resolver) {
+        capabilityResolver = resolver;
+    }
+
+    public static void setBreakpointHitsResolver(java.util.function.ToIntFunction<String> resolver) {
+        breakpointHitsResolver = resolver;
+    }
+
     /**
-     * Evaluates a value expression (register, mem[...], or integer literal) against current simulator state.
+     * Evaluates a value expression (register, mem[...], cap(...), or integer literal) against current simulator state.
      */
     public static int evalValue(String expr) throws AddressErrorException {
         return parseValue(expr).eval();
+    }
+
+    /**
+     * Evaluates a boolean condition expression (supporting '!', comparisons, '&&', '||', and truthy integer expressions).
+     */
+    public static boolean evalCondition(String expr) {
+        if (expr == null || expr.trim().isEmpty()) {
+            throw new IllegalArgumentException("Empty condition expression");
+        }
+        return parseOr(expr.trim(), true).eval();
     }
 
     /**
@@ -66,6 +93,7 @@ public final class BreakpointCondition {
             return false;
         }
         currentHits++;
+        totalHits++;
         if (currentHits >= hitCount) {
             currentHits = 0;
             return true;
@@ -97,13 +125,17 @@ public final class BreakpointCondition {
     }
 
     private static ExprNode parseOr(String s) {
+        return parseOr(s, false);
+    }
+
+    private static ExprNode parseOr(String s, boolean allowTruthy) {
         List<String> parts = splitTopLevel(s, "||");
         if (parts.size() == 1) {
-            return parseAnd(parts.get(0));
+            return parseAnd(parts.get(0), allowTruthy);
         }
         List<ExprNode> children = new ArrayList<>();
         for (String p : parts) {
-            children.add(parseAnd(p));
+            children.add(parseAnd(p, allowTruthy));
         }
         return () -> {
             for (ExprNode c : children) {
@@ -115,14 +147,14 @@ public final class BreakpointCondition {
         };
     }
 
-    private static ExprNode parseAnd(String s) {
+    private static ExprNode parseAnd(String s, boolean allowTruthy) {
         List<String> parts = splitTopLevel(s, "&&");
         if (parts.size() == 1) {
-            return parseComparison(parts.get(0));
+            return parseComparison(parts.get(0), allowTruthy);
         }
         List<ExprNode> children = new ArrayList<>();
         for (String p : parts) {
-            children.add(parseComparison(p));
+            children.add(parseComparison(p, allowTruthy));
         }
         return () -> {
             for (ExprNode c : children) {
@@ -134,8 +166,12 @@ public final class BreakpointCondition {
         };
     }
 
-    private static ExprNode parseComparison(String raw) {
+    private static ExprNode parseComparison(String raw, boolean allowTruthy) {
         String s = stripOuterParens(raw.trim());
+        if (s.startsWith("!") && !s.startsWith("!=")) {
+            ExprNode inner = parseOr(s.substring(1).trim(), allowTruthy);
+            return () -> !inner.eval();
+        }
         String[] ops = {"<=u", ">=u", "<u", ">u", "==", "!=", "<=", ">=", "<", ">"};
         for (String op : ops) {
             int idx = findTopLevelOp(s, op);
@@ -169,6 +205,16 @@ public final class BreakpointCondition {
                     }
                 };
             }
+        }
+        if (allowTruthy) {
+            ValNode val = parseValue(s);
+            return () -> {
+                try {
+                    return val.eval() != 0;
+                } catch (AddressErrorException aee) {
+                    return false;
+                }
+            };
         }
         throw new IllegalArgumentException("Expected comparison operator (==, !=, <, <=, >, >=) in: " + s);
     }
@@ -257,6 +303,26 @@ public final class BreakpointCondition {
             final int lit = Binary.stringToInt(s);
             return () -> lit;
         } catch (NumberFormatException ignored) {
+        }
+
+        // Simulator capability query: cap(name)
+        String lowerRaw = s.toLowerCase();
+        if (lowerRaw.startsWith("cap(") && s.endsWith(")")) {
+            String capName = s.substring(4, s.length() - 1).trim();
+            if (capabilityResolver == null) {
+                throw new IllegalArgumentException("Capability queries are not initialized");
+            }
+            int capVal = capabilityResolver.applyAsInt(capName);
+            return () -> capVal;
+        }
+
+        // Breakpoint current hit count query: breakhits(addr|label)
+        if (lowerRaw.startsWith("breakhits(") && s.endsWith(")")) {
+            String target = s.substring(10, s.length() - 1).trim();
+            if (breakpointHitsResolver == null) {
+                throw new IllegalArgumentException("Breakpoint hit queries are not initialized");
+            }
+            return () -> breakpointHitsResolver.applyAsInt(target);
         }
 
         // Register (with optional $)

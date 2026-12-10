@@ -781,61 +781,132 @@ matching hit.</td>
 <td>Remove all breakpoints.</td>
 </tr>
 <tr class="even">
+<td><code>breaks [addr\|label]</code></td>
+<td><code>listbreaks</code></td>
+<td>List active breakpoints (or a single breakpoint) with conditions,
+current hit count (<code>current/N</code>), and total hits.</td>
+</tr>
+<tr class="odd">
+<td><code>breakhits &lt;addr\|label&gt; [reset]</code></td>
+<td>—</td>
+<td>Display or reset the current hit count of a breakpoint; also usable
+in expressions as <code>breakhits(addr\|label)</code>.</td>
+</tr>
+<tr class="even">
+<td><code>resetbreaks</code></td>
+<td>—</td>
+<td>Reset hit counters on all active breakpoints without removing
+them.</td>
+</tr>
+<tr class="odd">
 <td><code>run [maxSteps]</code></td>
 <td><code>r</code></td>
 <td>Run the assembled program until exit, breakpoint, or
 <code>maxSteps</code> (<code>0</code> = unlimited).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>step [N]</code></td>
 <td><code>s</code></td>
 <td>Execute <code>N</code> instructions (default <code>1</code>).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>reset</code></td>
 <td>—</td>
 <td>Reset registers, memory, and breakpoint hit counters.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>reg [name\|all]</code></td>
 <td>—</td>
 <td>Display one register (<code>t0</code>, <code>$t0</code>,
-<code>pc</code>, <code>f0</code>, CSR name) or all integer registers
-(<code>all</code> or omitted).</td>
+<code>pc</code>, <code>f0</code>, <code>v0</code>, CSR name) or all
+integer registers (<code>all</code> or omitted).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>mem &lt;addr\|label&gt; [count]</code></td>
 <td>—</td>
 <td>Display <code>count</code> 32-bit words starting at
 <code>addr</code> or <code>label</code> (default <code>1</code>).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>mem8 &lt;addr\|label&gt; [count]</code></td>
 <td>—</td>
 <td>Display <code>count</code> bytes starting at <code>addr</code> or
 <code>label</code> (default <code>1</code>).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>mem16 &lt;addr\|label&gt; [count]</code></td>
 <td>—</td>
 <td>Display <code>count</code> 16-bit halfwords starting at
 <code>addr</code> or <code>label</code> (default <code>1</code>).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>print[/x\|/d\|/u\|/b] &lt;expr\|&quot;text&quot;&gt;</code></td>
 <td><code>p</code></td>
-<td>Print a quoted string literal or evaluate a register/memory
-expression in hex (<code>/x</code>, default), signed decimal
-(<code>/d</code>), unsigned decimal (<code>/u</code>), or binary
-(<code>/b</code>).</td>
+<td>Print a quoted string literal or evaluate a
+register/memory/capability expression in hex (<code>/x</code>, default),
+signed decimal (<code>/d</code>), unsigned decimal (<code>/u</code>), or
+binary (<code>/b</code>).</td>
+</tr>
+<tr class="odd">
+<td><code>set &lt;var&gt; [=] &lt;expr\|&quot;text&quot;&gt;</code></td>
+<td>—</td>
+<td>Assign a script variable (interpolated as <code>$var</code> or
+<code>${var}</code>).</td>
 </tr>
 <tr class="even">
+<td><code>unset &lt;var&gt;</code></td>
+<td>—</td>
+<td>Remove a script variable.</td>
+</tr>
+<tr class="odd">
+<td><code>caps</code></td>
+<td>—</td>
+<td>Display all simulator capabilities (<code>rv64</code>,
+<code>fp</code>, <code>p</code>, <code>rvv</code>, <code>vlen</code>,
+<code>elen</code>, <code>pseudo</code>, <code>smc</code>,
+<code>start_at_main</code>, <code>gui</code>,
+<code>assembled</code>).</td>
+</tr>
+<tr class="even">
+<td><code>cap &lt;name&gt;</code></td>
+<td>—</td>
+<td>Query a single capability (<code>1</code>/<code>0</code>, or integer
+value for <code>vlen</code>/<code>elen</code>); also usable in
+expressions as <code>cap(name)</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>if &lt;cond&gt; ... [elif &lt;cond&gt; ...] [else ...] endif</code></td>
+<td>—</td>
+<td>Conditional block execution (supports <code>&amp;&amp;</code>,
+<code>\|\|</code>, <code>!</code>, comparisons, and
+<code>cap(name)</code>).</td>
+</tr>
+<tr class="even">
+<td><code>while &lt;cond&gt; ... endwhile</code></td>
+<td>—</td>
+<td>Loop while <code>&lt;cond&gt;</code> evaluates to true
+(<code>breakloop</code> / <code>continue</code> supported).</td>
+</tr>
+<tr class="odd">
+<td><code>foreach &lt;var&gt; in &lt;items&gt; ... endforeach</code></td>
+<td>—</td>
+<td>Iterate over <code>regs</code>, <code>fregs</code>,
+<code>vregs</code>, <code>csrs</code>, <code>allregs</code>, a numeric
+range <code>start..end</code>, or an explicit word list.</td>
+</tr>
+<tr class="even">
+<td><code>breakloop</code> / <code>continue</code></td>
+<td>—</td>
+<td>Exit or skip to the next iteration of the innermost
+<code>while</code>/<code>foreach</code> loop.</td>
+</tr>
+<tr class="odd">
 <td><code>source &lt;file&gt;</code></td>
 <td>—</td>
 <td>Load and execute commands from another script file (supports nested
 sourcing).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>help [command]</code></td>
 <td>—</td>
 <td>List all available commands or show usage for a specific
@@ -843,6 +914,16 @@ command.</td>
 </tr>
 </tbody>
 </table>
+<p>Example (print all non-zero integer registers and check
+capabilities):</p>
+<pre class="text"><code>caps
+if cap(fp) &amp;&amp; !cap(rv64)
+    foreach r in regs
+        if $r != 0
+            reg $r
+        endif
+    endforeach
+endif</code></pre>
 <h2 id="replayable-logs">Replayable Logs</h2>
 <p>Every command executed in the Script console is logged verbatim, with
 its output prefixed by <code>#</code>. Saving a session with

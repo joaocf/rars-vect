@@ -6,12 +6,15 @@ import rars.Settings;
 import rars.SimulationException;
 import rars.api.Options;
 import rars.api.Program;
+import rars.riscv.InstructionSet;
 import rars.riscv.hardware.AddressErrorException;
 import rars.riscv.hardware.ControlAndStatusRegisterFile;
 import rars.riscv.hardware.FloatingPointRegisterFile;
 import rars.riscv.hardware.Memory;
 import rars.riscv.hardware.Register;
 import rars.riscv.hardware.RegisterFile;
+import rars.riscv.hardware.VectorRegister;
+import rars.riscv.hardware.VectorRegisterFile;
 import rars.util.Binary;
 
 import javax.swing.*;
@@ -31,6 +34,51 @@ import java.util.*;
 public final class ScriptEngine {
     private static final ScriptEngine INSTANCE = new ScriptEngine();
     private static final int MAX_SOURCE_DEPTH = 16;
+    private static final int MAX_LOOP_ITERATIONS = 100_000;
+
+    private static final class BreakLoopSignal extends RuntimeException {
+        BreakLoopSignal() { super(null, null, false, false); }
+    }
+
+    private static final class ContinueLoopSignal extends RuntimeException {
+        ContinueLoopSignal() { super(null, null, false, false); }
+    }
+
+    private enum BlockKind { IF, WHILE, FOREACH }
+
+    private static final class IfBranch {
+        final String condition; // null for else
+        final List<String> lines = new ArrayList<>();
+        IfBranch(String condition) { this.condition = condition; }
+    }
+
+    private static final class BlockFrame {
+        final BlockKind kind;
+        final String header;
+        final List<IfBranch> branches = new ArrayList<>();
+        final List<String> lines = new ArrayList<>();
+        int nestedDepth = 0;
+
+        BlockFrame(BlockKind kind, String header) {
+            this.kind = kind;
+            this.header = header;
+            if (kind == BlockKind.IF) {
+                branches.add(new IfBranch(header));
+            }
+        }
+
+        void startNewBranch(String cond) {
+            branches.add(new IfBranch(cond));
+        }
+
+        void addLine(String line) {
+            if (kind == BlockKind.IF) {
+                branches.get(branches.size() - 1).lines.add(line);
+            } else {
+                lines.add(line);
+            }
+        }
+    }
 
     public interface ScriptCommand {
         String getUsage();
@@ -70,11 +118,15 @@ public final class ScriptEngine {
 
     private final Set<Integer> headlessBreakpoints = new TreeSet<>();
     private final Map<Integer, BreakpointCondition> headlessConditions = new HashMap<>();
+    private final Map<String, String> variables = new LinkedHashMap<>();
+    private final Deque<BlockFrame> interactiveBlockStack = new ArrayDeque<>();
     private Program headlessProgram;
     private String loadedFilePath;
     private boolean headlessAssembled = false;
 
     private ScriptEngine() {
+        BreakpointCondition.setCapabilityResolver(this::queryCapability);
+        BreakpointCondition.setBreakpointHitsResolver(this::queryBreakpointHits);
         registerBuiltins();
     }
 
@@ -134,10 +186,10 @@ public final class ScriptEngine {
     }
 
     public boolean executeLine(String rawLine) {
-        return executeLine(rawLine, new ScriptContext(new File(System.getProperty("user.dir")), 0));
+        return executeLine(rawLine, new ScriptContext(new File(System.getProperty("user.dir")), 0), interactiveBlockStack, true);
     }
 
-    private boolean executeLine(String rawLine, ScriptContext ctx) {
+    private boolean executeLine(String rawLine, ScriptContext ctx, Deque<BlockFrame> blockStack, boolean record) {
         if (rawLine == null) {
             return true;
         }
@@ -145,7 +197,9 @@ public final class ScriptEngine {
         if (trimmed.isEmpty() || trimmed.startsWith("#")) {
             return true;
         }
-        recordCommand(trimmed);
+        if (record) {
+            recordCommand(trimmed);
+        }
 
         int space = -1;
         for (int i = 0; i < trimmed.length(); i++) {
@@ -155,7 +209,82 @@ public final class ScriptEngine {
             }
         }
         String cmdName = (space < 0 ? trimmed : trimmed.substring(0, space)).toLowerCase();
-        String args = (space < 0 ? "" : trimmed.substring(space + 1).trim());
+        String rawArgs = (space < 0 ? "" : trimmed.substring(space + 1).trim());
+
+        if (!blockStack.isEmpty()) {
+            BlockFrame top = blockStack.peek();
+            if (top.nestedDepth == 0) {
+                if (top.kind == BlockKind.IF) {
+                    if ("elif".equals(cmdName)) {
+                        if (rawArgs.isEmpty()) {
+                            emitOutput("ERROR: 'elif' requires a condition.");
+                            blockStack.pop();
+                            return false;
+                        }
+                        top.startNewBranch(rawArgs);
+                        return true;
+                    }
+                    if ("else".equals(cmdName)) {
+                        top.startNewBranch(null);
+                        return true;
+                    }
+                    if ("endif".equals(cmdName)) {
+                        blockStack.pop();
+                        return executeIfBlock(top, ctx);
+                    }
+                } else if (top.kind == BlockKind.WHILE && "endwhile".equals(cmdName)) {
+                    blockStack.pop();
+                    return executeWhileBlock(top, ctx);
+                } else if (top.kind == BlockKind.FOREACH && "endforeach".equals(cmdName)) {
+                    blockStack.pop();
+                    return executeForeachBlock(top, ctx);
+                }
+            }
+            if ("if".equals(cmdName) || "while".equals(cmdName) || "foreach".equals(cmdName)) {
+                top.nestedDepth++;
+            } else if ("endif".equals(cmdName) || "endwhile".equals(cmdName) || "endforeach".equals(cmdName)) {
+                if (top.nestedDepth == 0) {
+                    emitOutput("ERROR: Unexpected '" + cmdName + "' inside '" + top.kind.name().toLowerCase() + "' block.");
+                    blockStack.pop();
+                    return false;
+                }
+                top.nestedDepth--;
+            }
+            top.addLine(trimmed);
+            return true;
+        }
+
+        if ("if".equals(cmdName)) {
+            if (rawArgs.isEmpty()) {
+                emitOutput("ERROR: 'if' requires a condition.");
+                return false;
+            }
+            blockStack.push(new BlockFrame(BlockKind.IF, rawArgs));
+            return true;
+        }
+        if ("while".equals(cmdName)) {
+            if (rawArgs.isEmpty()) {
+                emitOutput("ERROR: 'while' requires a condition.");
+                return false;
+            }
+            blockStack.push(new BlockFrame(BlockKind.WHILE, rawArgs));
+            return true;
+        }
+        if ("foreach".equals(cmdName)) {
+            if (rawArgs.isEmpty()) {
+                emitOutput("ERROR: Usage: foreach <var> in <regs|fregs|vregs|csrs|allregs|start..end|items...>");
+                return false;
+            }
+            blockStack.push(new BlockFrame(BlockKind.FOREACH, rawArgs));
+            return true;
+        }
+        if ("elif".equals(cmdName) || "else".equals(cmdName) || "endif".equals(cmdName)
+                || "endwhile".equals(cmdName) || "endforeach".equals(cmdName)) {
+            emitOutput("ERROR: Unexpected '" + cmdName + "' outside of block.");
+            return false;
+        }
+
+        String args = expandArgsForCommand(cmdName, rawArgs);
 
         // Support print/x, print/d, print/u, print/b or p/x etc.
         String lookup = cmdName;
@@ -181,6 +310,12 @@ public final class ScriptEngine {
         try {
             cmd.execute(args, ctx);
             return true;
+        } catch (BreakLoopSignal | ContinueLoopSignal sig) {
+            if (record) {
+                emitOutput("ERROR: '" + cmdName + "' used outside of a loop.");
+                return false;
+            }
+            throw sig;
         } catch (Exception e) {
             emitOutput("ERROR: " + (e.getMessage() != null ? e.getMessage() : e.toString()));
             return false;
@@ -201,12 +336,17 @@ public final class ScriptEngine {
             return false;
         }
         ScriptContext childCtx = new ScriptContext(file.getParentFile(), depth + 1);
+        Deque<BlockFrame> fileBlocks = new ArrayDeque<>();
         try (BufferedReader br = new BufferedReader(new FileReader(file, StandardCharsets.UTF_8))) {
             String line;
             while ((line = br.readLine()) != null) {
-                if (!executeLine(line, childCtx)) {
+                if (!executeLine(line, childCtx, fileBlocks, true)) {
                     return false;
                 }
+            }
+            if (!fileBlocks.isEmpty()) {
+                emitOutput("ERROR: Unclosed '" + fileBlocks.peek().kind.name().toLowerCase() + "' block in " + file.getPath());
+                return false;
             }
             return true;
         } catch (IOException e) {
@@ -378,6 +518,77 @@ public final class ScriptEngine {
             }
         });
 
+        ScriptCommand listBreaksCmd = new ScriptCommand() {
+            @Override public String getUsage() { return "breaks [addr|label]"; }
+            @Override public String getDescription() { return "List active breakpoints with conditions and current/total hit counts."; }
+            @Override public void execute(String args, ScriptContext ctx) throws Exception {
+                Map<Integer, BreakpointCondition> active = getActiveBreakpointsMap();
+                String target = args.trim();
+                if (!target.isEmpty()) {
+                    int addr = resolveAddress(target);
+                    if (!active.containsKey(addr)) {
+                        emitOutput("No breakpoint at " + Binary.intToHexString(addr));
+                        return;
+                    }
+                    emitOutput(formatBreakpointLine(addr, active.get(addr)));
+                    return;
+                }
+                if (active.isEmpty()) {
+                    emitOutput("No breakpoints set.");
+                    return;
+                }
+                StringBuilder sb = new StringBuilder("Breakpoints:");
+                for (Map.Entry<Integer, BreakpointCondition> e : active.entrySet()) {
+                    sb.append('\n').append("  ").append(formatBreakpointLine(e.getKey(), e.getValue()));
+                }
+                emitOutput(sb.toString());
+            }
+        };
+        registerCommand("breaks", listBreaksCmd);
+        registerCommand("listbreaks", listBreaksCmd);
+
+        registerCommand("breakhits", new ScriptCommand() {
+            @Override public String getUsage() { return "breakhits <addr|label> [reset]"; }
+            @Override public String getDescription() { return "Query or reset the current hit count of a breakpoint."; }
+            @Override public void execute(String args, ScriptContext ctx) throws Exception {
+                String[] parts = args.trim().split("\\s+");
+                if (parts.length == 0 || parts[0].isEmpty()) {
+                    throw new IllegalArgumentException("Usage: breakhits <addr|label> [reset]");
+                }
+                int addr = resolveAddress(parts[0]);
+                Map<Integer, BreakpointCondition> active = getActiveBreakpointsMap();
+                if (!active.containsKey(addr)) {
+                    throw new IllegalArgumentException("No breakpoint at " + Binary.intToHexString(addr));
+                }
+                BreakpointCondition cond = active.get(addr);
+                if (parts.length >= 2 && "reset".equalsIgnoreCase(parts[1])) {
+                    if (cond != null) {
+                        cond.resetHits();
+                    }
+                    emitOutput("Reset hit count for breakpoint at " + Binary.intToHexString(addr));
+                    return;
+                }
+                int cur = (cond != null) ? cond.getCurrentHits() : 0;
+                int target = (cond != null) ? cond.getHitCount() : 1;
+                int total = (cond != null) ? cond.getTotalHits() : 0;
+                emitOutput(Binary.intToHexString(addr) + ": current=" + cur + "/" + target + ", total=" + total);
+            }
+        });
+
+        registerCommand("resetbreaks", new ScriptCommand() {
+            @Override public String getUsage() { return "resetbreaks"; }
+            @Override public String getDescription() { return "Reset hit counters on all active breakpoints without removing them."; }
+            @Override public void execute(String args, ScriptContext ctx) throws Exception {
+                Map<Integer, BreakpointCondition> active = getActiveBreakpointsMap();
+                for (BreakpointCondition c : active.values()) {
+                    if (c != null) {
+                        c.resetHits();
+                    }
+                }
+                emitOutput("Reset hit counters for " + active.size() + " breakpoint(s).");
+            }
+        });
+
         registerCommand("run", new ScriptCommand() {
             @Override public String getUsage() { return "run [maxSteps]"; }
             @Override public String getDescription() { return "Run the assembled program until exit or breakpoint."; }
@@ -447,11 +658,28 @@ public final class ScriptEngine {
                 Register r = RegisterFile.getRegister(lower);
                 if (r == null) r = ControlAndStatusRegisterFile.getRegister(lower);
                 if (r == null) r = FloatingPointRegisterFile.getRegister(lower);
-                if (r == null) {
-                    throw new IllegalArgumentException("Unknown register: " + target);
+                if (r != null) {
+                    int v = (int) r.getValueNoNotify();
+                    emitOutput(r.getName() + " = " + Binary.intToHexString(v) + " (" + v + ")");
+                    return;
                 }
-                int v = (int) r.getValueNoNotify();
-                emitOutput(r.getName() + " = " + Binary.intToHexString(v) + " (" + v + ")");
+                VectorRegister vr = VectorRegisterFile.getRegister(lower);
+                if (vr != null) {
+                    byte[] bytes = vr.getBytesNoNotify();
+                    StringBuilder sb = new StringBuilder(vr.getName()).append(" = [");
+                    for (int i = 0; i < bytes.length; i += 4) {
+                        if (i > 0) sb.append(", ");
+                        int w = ((bytes[i] & 0xFF))
+                                | ((i + 1 < bytes.length ? (bytes[i + 1] & 0xFF) : 0) << 8)
+                                | ((i + 2 < bytes.length ? (bytes[i + 2] & 0xFF) : 0) << 16)
+                                | ((i + 3 < bytes.length ? (bytes[i + 3] & 0xFF) : 0) << 24);
+                        sb.append(Binary.intToHexString(w));
+                    }
+                    sb.append(']');
+                    emitOutput(sb.toString());
+                    return;
+                }
+                throw new IllegalArgumentException("Unknown register: " + target);
             }
         });
 
@@ -530,6 +758,96 @@ public final class ScriptEngine {
                 if (!sourceFile(f, ctx.depth)) {
                     throw new IllegalStateException("Aborted sourcing " + f.getPath());
                 }
+            }
+        });
+
+        registerCommand("set", new ScriptCommand() {
+            @Override public String getUsage() { return "set <var> [=] <expr|\"text\">"; }
+            @Override public String getDescription() { return "Assign a variable to an evaluated integer expression or string."; }
+            @Override public void execute(String args, ScriptContext ctx) throws Exception {
+                if (args.isEmpty()) {
+                    throw new IllegalArgumentException("Usage: set <var> [=] <expr|\"text\">");
+                }
+                String rest = args.trim();
+                int eq = rest.indexOf('=');
+                String name;
+                String rhs;
+                if (eq > 0 && !rest.substring(0, eq).trim().contains(" ")) {
+                    name = rest.substring(0, eq).trim();
+                    rhs = rest.substring(eq + 1).trim();
+                } else {
+                    int sp = -1;
+                    for (int i = 0; i < rest.length(); i++) {
+                        if (Character.isWhitespace(rest.charAt(i))) {
+                            sp = i;
+                            break;
+                        }
+                    }
+                    if (sp <= 0) {
+                        throw new IllegalArgumentException("Usage: set <var> [=] <expr|\"text\">");
+                    }
+                    name = rest.substring(0, sp).trim();
+                    rhs = rest.substring(sp + 1).trim();
+                }
+                if (!isValidVarName(name)) {
+                    throw new IllegalArgumentException("Invalid variable name: '" + name + "'");
+                }
+                String expandedRhs = expandVariables(rhs);
+                if (expandedRhs.startsWith("\"") && expandedRhs.endsWith("\"") && expandedRhs.length() >= 2) {
+                    variables.put(name, stripQuotes(expandedRhs));
+                } else {
+                    int val = evalWithActiveMemory(expandedRhs);
+                    variables.put(name, Integer.toString(val));
+                }
+            }
+        });
+
+        registerCommand("unset", new ScriptCommand() {
+            @Override public String getUsage() { return "unset <var>"; }
+            @Override public String getDescription() { return "Remove a script variable."; }
+            @Override public void execute(String args, ScriptContext ctx) {
+                String name = args.trim();
+                if (name.isEmpty()) {
+                    throw new IllegalArgumentException("Usage: unset <var>");
+                }
+                variables.remove(name);
+            }
+        });
+
+        registerCommand("caps", new ScriptCommand() {
+            @Override public String getUsage() { return "caps"; }
+            @Override public String getDescription() { return "Display simulator capabilities and active extensions."; }
+            @Override public void execute(String args, ScriptContext ctx) {
+                emitOutput(formatCapabilities());
+            }
+        });
+
+        registerCommand("cap", new ScriptCommand() {
+            @Override public String getUsage() { return "cap <name>"; }
+            @Override public String getDescription() { return "Query a single simulator capability (e.g. fp, p, rv64, rvv, vlen, elen, smc, pseudo)."; }
+            @Override public void execute(String args, ScriptContext ctx) {
+                String name = args.trim();
+                if (name.isEmpty()) {
+                    throw new IllegalArgumentException("Usage: cap <name>");
+                }
+                int val = queryCapability(name);
+                emitOutput(name.toLowerCase() + " = " + val);
+            }
+        });
+
+        registerCommand("breakloop", new ScriptCommand() {
+            @Override public String getUsage() { return "breakloop"; }
+            @Override public String getDescription() { return "Exit the innermost while/foreach loop."; }
+            @Override public void execute(String args, ScriptContext ctx) {
+                throw new BreakLoopSignal();
+            }
+        });
+
+        registerCommand("continue", new ScriptCommand() {
+            @Override public String getUsage() { return "continue"; }
+            @Override public String getDescription() { return "Skip to the next iteration of the innermost while/foreach loop."; }
+            @Override public void execute(String args, ScriptContext ctx) {
+                throw new ContinueLoopSignal();
             }
         });
     }
@@ -667,5 +985,340 @@ public final class ScriptEngine {
         } else {
             SwingUtilities.invokeAndWait(r);
         }
+    }
+
+    private static boolean isValidVarName(String name) {
+        if (name == null || name.isEmpty()) {
+            return false;
+        }
+        char c0 = name.charAt(0);
+        if (!Character.isLetter(c0) && c0 != '_') {
+            return false;
+        }
+        for (int i = 1; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (!Character.isLetterOrDigit(c) && c != '_') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private String expandArgsForCommand(String cmdName, String rawArgs) {
+        if ("set".equals(cmdName) || "unset".equals(cmdName)) {
+            return rawArgs;
+        }
+        return expandVariables(rawArgs);
+    }
+
+    private String expandVariables(String input) {
+        if (input == null || input.indexOf('$') < 0 || variables.isEmpty()) {
+            return input;
+        }
+        StringBuilder out = new StringBuilder(input.length());
+        int i = 0;
+        while (i < input.length()) {
+            char c = input.charAt(i);
+            if (c == '$' && i + 1 < input.length()) {
+                if (input.charAt(i + 1) == '{') {
+                    int close = input.indexOf('}', i + 2);
+                    if (close > i + 2) {
+                        String key = input.substring(i + 2, close);
+                        if (variables.containsKey(key)) {
+                            out.append(variables.get(key));
+                            i = close + 1;
+                            continue;
+                        }
+                    }
+                } else {
+                    int j = i + 1;
+                    char c1 = input.charAt(j);
+                    if (Character.isLetter(c1) || c1 == '_') {
+                        j++;
+                        while (j < input.length()) {
+                            char cj = input.charAt(j);
+                            if (Character.isLetterOrDigit(cj) || cj == '_') {
+                                j++;
+                            } else {
+                                break;
+                            }
+                        }
+                        String key = input.substring(i + 1, j);
+                        if (variables.containsKey(key)) {
+                            out.append(variables.get(key));
+                            i = j;
+                            continue;
+                        }
+                    }
+                }
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
+    }
+
+    private boolean evalConditionWithActiveMemory(String expr) {
+        String expanded = expandVariables(expr);
+        if (Globals.getGui() == null && headlessProgram != null) {
+            Memory tmp = Memory.swapInstance(headlessProgram.getMemory());
+            try {
+                return BreakpointCondition.evalCondition(expanded);
+            } finally {
+                Memory.swapInstance(tmp);
+            }
+        }
+        return BreakpointCondition.evalCondition(expanded);
+    }
+
+    private boolean executeIfBlock(BlockFrame frame, ScriptContext ctx) {
+        try {
+            for (IfBranch br : frame.branches) {
+                if (br.condition == null || evalConditionWithActiveMemory(br.condition)) {
+                    return executeBlockBody(br.lines, ctx);
+                }
+            }
+            return true;
+        } catch (BreakLoopSignal | ContinueLoopSignal sig) {
+            throw sig;
+        } catch (Exception e) {
+            emitOutput("ERROR: " + (e.getMessage() != null ? e.getMessage() : e.toString()));
+            return false;
+        }
+    }
+
+    private boolean executeWhileBlock(BlockFrame frame, ScriptContext ctx) {
+        int iter = 0;
+        try {
+            while (evalConditionWithActiveMemory(frame.header)) {
+                if (++iter > MAX_LOOP_ITERATIONS) {
+                    emitOutput("ERROR: 'while' loop exceeded maximum iterations (" + MAX_LOOP_ITERATIONS + ").");
+                    return false;
+                }
+                try {
+                    if (!executeBlockBody(frame.lines, ctx)) {
+                        return false;
+                    }
+                } catch (ContinueLoopSignal ignored) {
+                    // proceed to next iteration
+                } catch (BreakLoopSignal ignored) {
+                    break;
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            emitOutput("ERROR: " + (e.getMessage() != null ? e.getMessage() : e.toString()));
+            return false;
+        }
+    }
+
+    private boolean executeForeachBlock(BlockFrame frame, ScriptContext ctx) {
+        String header = frame.header.trim();
+        int inIdx = indexOfKeyword(header, "in");
+        if (inIdx < 0) {
+            emitOutput("ERROR: Usage: foreach <var> in <regs|fregs|vregs|csrs|allregs|start..end|items...>");
+            return false;
+        }
+        String varName = header.substring(0, inIdx).trim();
+        String itemsSpec = expandVariables(header.substring(inIdx + 2).trim());
+        if (!isValidVarName(varName)) {
+            emitOutput("ERROR: Invalid loop variable name: '" + varName + "'");
+            return false;
+        }
+        List<String> items;
+        try {
+            items = resolveForeachItems(itemsSpec);
+        } catch (Exception e) {
+            emitOutput("ERROR: " + (e.getMessage() != null ? e.getMessage() : e.toString()));
+            return false;
+        }
+        boolean hadPrev = variables.containsKey(varName);
+        String prevVal = variables.get(varName);
+        try {
+            for (String item : items) {
+                variables.put(varName, item);
+                try {
+                    if (!executeBlockBody(frame.lines, ctx)) {
+                        return false;
+                    }
+                } catch (ContinueLoopSignal ignored) {
+                    // next item
+                } catch (BreakLoopSignal ignored) {
+                    break;
+                }
+            }
+            return true;
+        } finally {
+            if (hadPrev) {
+                variables.put(varName, prevVal);
+            } else {
+                variables.remove(varName);
+            }
+        }
+    }
+
+    private boolean executeBlockBody(List<String> lines, ScriptContext ctx) {
+        Deque<BlockFrame> localBlocks = new ArrayDeque<>();
+        for (String line : lines) {
+            if (!executeLine(line, ctx, localBlocks, false)) {
+                return false;
+            }
+        }
+        if (!localBlocks.isEmpty()) {
+            emitOutput("ERROR: Unclosed '" + localBlocks.peek().kind.name().toLowerCase() + "' block.");
+            return false;
+        }
+        return true;
+    }
+
+    private List<String> resolveForeachItems(String spec) {
+        List<String> items = new ArrayList<>();
+        if (spec.isEmpty()) {
+            return items;
+        }
+        String lower = spec.toLowerCase();
+        if ("regs".equals(lower) || "xregs".equals(lower)) {
+            for (Register r : RegisterFile.getRegisters()) items.add(r.getName());
+            return items;
+        }
+        if ("fregs".equals(lower)) {
+            for (Register r : FloatingPointRegisterFile.getRegisters()) items.add(r.getName());
+            return items;
+        }
+        if ("vregs".equals(lower)) {
+            for (VectorRegister r : VectorRegisterFile.getRegisters()) items.add(r.getName());
+            return items;
+        }
+        if ("csrs".equals(lower)) {
+            for (Register r : ControlAndStatusRegisterFile.getRegisters()) items.add(r.getName());
+            return items;
+        }
+        if ("allregs".equals(lower)) {
+            for (Register r : RegisterFile.getRegisters()) items.add(r.getName());
+            for (Register r : FloatingPointRegisterFile.getRegisters()) items.add(r.getName());
+            for (VectorRegister r : VectorRegisterFile.getRegisters()) items.add(r.getName());
+            for (Register r : ControlAndStatusRegisterFile.getRegisters()) items.add(r.getName());
+            return items;
+        }
+        int dots = spec.indexOf("..");
+        if (dots > 0 && !spec.contains(" ")) {
+            int start = Binary.stringToInt(spec.substring(0, dots).trim());
+            int end = Binary.stringToInt(spec.substring(dots + 2).trim());
+            int step = (start <= end) ? 1 : -1;
+            int count = Math.abs(end - start) + 1;
+            if (count > MAX_LOOP_ITERATIONS) {
+                throw new IllegalArgumentException("Range too large: " + spec);
+            }
+            for (int v = start; ; v += step) {
+                items.add(Integer.toString(v));
+                if (v == end) break;
+            }
+            return items;
+        }
+        for (String tok : spec.split("\\s+")) {
+            if (!tok.isEmpty()) {
+                items.add(tok);
+            }
+        }
+        return items;
+    }
+
+    public int queryCapability(String name) {
+        if (name == null) {
+            throw new IllegalArgumentException("Empty capability name");
+        }
+        String key = name.trim().toLowerCase();
+        switch (key) {
+            case "rv64":
+                return InstructionSet.rv64 ? 1 : 0;
+            case "fp":
+            case "float":
+            case "double":
+            case "f":
+            case "d":
+                return 1;
+            case "p":
+            case "simd":
+            case "packed_simd":
+                return Globals.getSettings().getBooleanSetting(Settings.Bool.P_EXTENSION_ENABLED) ? 1 : 0;
+            case "rvv":
+            case "v":
+            case "vector":
+                return 1;
+            case "vlen":
+                return VectorRegisterFile.getVlen();
+            case "elen":
+                return VectorRegisterFile.ELEN;
+            case "pseudo":
+            case "extended_assembler":
+                return Globals.getSettings().getBooleanSetting(Settings.Bool.EXTENDED_ASSEMBLER_ENABLED) ? 1 : 0;
+            case "smc":
+            case "self_modifying_code":
+                return Globals.getSettings().getBooleanSetting(Settings.Bool.SELF_MODIFYING_CODE_ENABLED) ? 1 : 0;
+            case "start_at_main":
+                return Globals.getSettings().getBooleanSetting(Settings.Bool.START_AT_MAIN) ? 1 : 0;
+            case "gui":
+                return Globals.getGui() != null ? 1 : 0;
+            case "assembled":
+                return (Globals.getGui() != null ? rars.venus.FileStatus.isAssembled() : headlessAssembled) ? 1 : 0;
+            default:
+                throw new IllegalArgumentException("Unknown capability: '" + name + "'");
+        }
+    }
+
+    private String formatCapabilities() {
+        return "Simulator capabilities:\n"
+                + "  rv64                 = " + (queryCapability("rv64") != 0) + "\n"
+                + "  fp (F/D)             = " + (queryCapability("fp") != 0) + "\n"
+                + "  p (packed_simd)      = " + (queryCapability("p") != 0) + "\n"
+                + "  rvv (Zve32f)         = " + (queryCapability("rvv") != 0)
+                + " (VLEN=" + VectorRegisterFile.getVlen() + ", ELEN=" + VectorRegisterFile.ELEN + ")\n"
+                + "  pseudo               = " + (queryCapability("pseudo") != 0) + "\n"
+                + "  smc                  = " + (queryCapability("smc") != 0) + "\n"
+                + "  start_at_main        = " + (queryCapability("start_at_main") != 0) + "\n"
+                + "  gui                  = " + (queryCapability("gui") != 0) + "\n"
+                + "  assembled            = " + (queryCapability("assembled") != 0);
+    }
+
+    private Map<Integer, BreakpointCondition> getActiveBreakpointsMap() {
+        Map<Integer, BreakpointCondition> result = new TreeMap<>();
+        if (Globals.getGui() != null) {
+            rars.venus.TextSegmentWindow tsw = Globals.getGui().getMainPane().getExecutePane().getTextSegmentWindow();
+            int[] bps = tsw.getSortedBreakPointsArray();
+            Map<Integer, BreakpointCondition> conds = tsw.getBreakpointConditions();
+            if (bps != null) {
+                for (int addr : bps) {
+                    result.put(addr, conds.get(addr));
+                }
+            }
+        } else {
+            for (int addr : headlessBreakpoints) {
+                result.put(addr, headlessConditions.get(addr));
+            }
+        }
+        return result;
+    }
+
+    private String formatBreakpointLine(int addr, BreakpointCondition cond) {
+        StringBuilder sb = new StringBuilder(Binary.intToHexString(addr));
+        if (cond == null) {
+            sb.append(" [unconditional, hits=0/1, total=0]");
+        } else {
+            sb.append(" [");
+            sb.append(cond.getExpression().isEmpty() ? "unconditional" : "if " + cond.getExpression());
+            sb.append(", hits=").append(cond.getCurrentHits()).append('/').append(cond.getHitCount());
+            sb.append(", total=").append(cond.getTotalHits()).append(']');
+        }
+        return sb.toString();
+    }
+
+    private int queryBreakpointHits(String target) {
+        int addr = resolveAddress(target);
+        Map<Integer, BreakpointCondition> active = getActiveBreakpointsMap();
+        if (!active.containsKey(addr)) {
+            throw new IllegalArgumentException("No breakpoint at " + Binary.intToHexString(addr));
+        }
+        BreakpointCondition cond = active.get(addr);
+        return cond != null ? cond.getCurrentHits() : 0;
     }
 }

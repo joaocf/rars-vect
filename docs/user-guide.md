@@ -206,16 +206,40 @@ The scripting console is **off by default** and can be activated from either the
 | `break <addr\|label> [if <cond>] [count <N>]` | `b` | Set an unconditional or conditional breakpoint on registers/memory; optional `count N` breaks only on every `N`-th matching hit. |
 | `unbreak <addr\|label>` | — | Remove the breakpoint at the given address or label. |
 | `clearbreaks` | — | Remove all breakpoints. |
+| `breaks [addr\|label]` | `listbreaks` | List active breakpoints (or a single breakpoint) with conditions, current hit count (`current/N`), and total hits. |
+| `breakhits <addr\|label> [reset]` | — | Display or reset the current hit count of a breakpoint; also usable in expressions as `breakhits(addr\|label)`. |
+| `resetbreaks` | — | Reset hit counters on all active breakpoints without removing them. |
 | `run [maxSteps]` | `r` | Run the assembled program until exit, breakpoint, or `maxSteps` (`0` = unlimited). |
 | `step [N]` | `s` | Execute `N` instructions (default `1`). |
 | `reset` | — | Reset registers, memory, and breakpoint hit counters. |
-| `reg [name\|all]` | — | Display one register (`t0`, `$t0`, `pc`, `f0`, CSR name) or all integer registers (`all` or omitted). |
+| `reg [name\|all]` | — | Display one register (`t0`, `$t0`, `pc`, `f0`, `v0`, CSR name) or all integer registers (`all` or omitted). |
 | `mem <addr\|label> [count]` | — | Display `count` 32-bit words starting at `addr` or `label` (default `1`). |
 | `mem8 <addr\|label> [count]` | — | Display `count` bytes starting at `addr` or `label` (default `1`). |
 | `mem16 <addr\|label> [count]` | — | Display `count` 16-bit halfwords starting at `addr` or `label` (default `1`). |
-| `print[/x\|/d\|/u\|/b] <expr\|"text">` | `p` | Print a quoted string literal or evaluate a register/memory expression in hex (`/x`, default), signed decimal (`/d`), unsigned decimal (`/u`), or binary (`/b`). |
+| `print[/x\|/d\|/u\|/b] <expr\|"text">` | `p` | Print a quoted string literal or evaluate a register/memory/capability expression in hex (`/x`, default), signed decimal (`/d`), unsigned decimal (`/u`), or binary (`/b`). |
+| `set <var> [=] <expr\|"text">` | — | Assign a script variable (interpolated as `$var` or `${var}`). |
+| `unset <var>` | — | Remove a script variable. |
+| `caps` | — | Display all simulator capabilities (`rv64`, `fp`, `p`, `rvv`, `vlen`, `elen`, `pseudo`, `smc`, `start_at_main`, `gui`, `assembled`). |
+| `cap <name>` | — | Query a single capability (`1`/`0`, or integer value for `vlen`/`elen`); also usable in expressions as `cap(name)`. |
+| `if <cond> ... [elif <cond> ...] [else ...] endif` | — | Conditional block execution (supports `&&`, `\|\|`, `!`, comparisons, and `cap(name)`). |
+| `while <cond> ... endwhile` | — | Loop while `<cond>` evaluates to true (`breakloop` / `continue` supported). |
+| `foreach <var> in <items> ... endforeach` | — | Iterate over `regs`, `fregs`, `vregs`, `csrs`, `allregs`, a numeric range `start..end`, or an explicit word list. |
+| `breakloop` / `continue` | — | Exit or skip to the next iteration of the innermost `while`/`foreach` loop. |
 | `source <file>` | — | Load and execute commands from another script file (supports nested sourcing). |
 | `help [command]` | — | List all available commands or show usage for a specific command. |
+
+Example (print all non-zero integer registers and check capabilities):
+
+```text
+caps
+if cap(fp) && !cap(rv64)
+    foreach r in regs
+        if $r != 0
+            reg $r
+        endif
+    endforeach
+endif
+```
 
 ## Replayable Logs
 
