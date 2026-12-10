@@ -14,6 +14,8 @@ import javax.swing.undo.UndoableEdit;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -53,8 +55,16 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  **/
 
 public class MessagesPane extends JTabbedPane {
-    JTextArea assemble, run, trace;
-    private JPanel assembleTab, runTab, traceTab;
+    JTextArea assemble, run, trace, scriptOutput;
+    private JPanel assembleTab, runTab, traceTab, scriptTab;
+    private final java.util.List<String> scriptHistory = new java.util.ArrayList<>();
+    private int scriptHistoryIndex = 0;
+    private final java.util.concurrent.ExecutorService scriptExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "RarsScriptConsole");
+                t.setDaemon(true);
+                return t;
+            });
     // These constants are designed to keep scrolled contents of the
     // two message areas from becoming overwhelmingly large (which
     // seems to slow things down as new text is appended).  Once it
@@ -74,9 +84,11 @@ public class MessagesPane extends JTabbedPane {
         assemble = new JTextArea();
         run = new JTextArea();
         trace = new JTextArea();
+        scriptOutput = new JTextArea();
         assemble.setEditable(false);
         run.setEditable(false);
         trace.setEditable(false);
+        scriptOutput.setEditable(false);
         // Set both text areas to mono font.  For assemble
         // pane, will make messages more readable.  For run
         // pane, will allow properly aligned "text graphics"
@@ -85,11 +97,13 @@ public class MessagesPane extends JTabbedPane {
         assemble.setFont(monoFont);
         run.setFont(monoFont);
         trace.setFont(monoFont);
+        scriptOutput.setFont(monoFont);
         Globals.getSettings().addObserver((o, arg) -> {
             Font f = Globals.getSettings().getFontByPosition(rars.Settings.MESSAGES_FONT);
             assemble.setFont(f);
             run.setFont(f);
             trace.setFont(f);
+            scriptOutput.setFont(f);
         });
         rars.simulator.InstructionTrace.getInstance().addObserver((o, arg) ->
                 SwingUtilities.invokeLater(() -> {
@@ -238,6 +252,130 @@ public class MessagesPane extends JTabbedPane {
         this.setToolTipTextAt(0, "Messages produced by Run menu. Click on assemble error message to select erroneous line");
         this.setToolTipTextAt(1, "Simulated console input and output");
         this.setToolTipTextAt(2, "Executed instruction trace (configure under Settings -> Instruction Trace...)");
+
+        setupScriptTab();
+        if (Globals.getSettings().getBooleanSetting(rars.Settings.Bool.SCRIPTING_ENABLED)) {
+            setScriptTabVisible(true);
+        }
+    }
+
+    private void setupScriptTab() {
+        scriptTab = new JPanel(new BorderLayout());
+        JTextField inputField = new JTextField();
+        inputField.setFont(Globals.getSettings().getFontByPosition(rars.Settings.MESSAGES_FONT));
+        inputField.setToolTipText("Enter script command (type 'help' for commands; Up/Down for history)");
+
+        rars.simulator.ScriptEngine engine = rars.simulator.ScriptEngine.getInstance();
+        engine.addListener(new rars.simulator.ScriptEngine.ScriptListener() {
+            @Override
+            public void onOutput(String line) {
+                SwingUtilities.invokeLater(() -> {
+                    scriptOutput.append(line + "\n");
+                    scriptOutput.setCaretPosition(scriptOutput.getDocument().getLength());
+                });
+            }
+
+            @Override
+            public void onLogUpdated() {
+                SwingUtilities.invokeLater(() -> scriptOutput.setText(""));
+            }
+        });
+
+        inputField.addActionListener(e -> {
+            String cmd = inputField.getText().trim();
+            if (cmd.isEmpty()) {
+                return;
+            }
+            scriptHistory.add(cmd);
+            scriptHistoryIndex = scriptHistory.size();
+            inputField.setText("");
+            scriptExecutor.submit(() -> engine.executeLine(cmd));
+        });
+
+        inputField.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_UP && !scriptHistory.isEmpty()) {
+                    if (scriptHistoryIndex > 0) {
+                        scriptHistoryIndex--;
+                    }
+                    inputField.setText(scriptHistory.get(scriptHistoryIndex));
+                } else if (e.getKeyCode() == KeyEvent.VK_DOWN && !scriptHistory.isEmpty()) {
+                    if (scriptHistoryIndex < scriptHistory.size() - 1) {
+                        scriptHistoryIndex++;
+                        inputField.setText(scriptHistory.get(scriptHistoryIndex));
+                    } else {
+                        scriptHistoryIndex = scriptHistory.size();
+                        inputField.setText("");
+                    }
+                }
+            }
+        });
+
+        JButton clearBtn = new JButton("Clear");
+        clearBtn.addActionListener(e -> engine.clearLog());
+        JButton sourceBtn = new JButton("Source...");
+        sourceBtn.setToolTipText("Load and run a script file");
+        sourceBtn.addActionListener(e -> {
+            String dir = Globals.getGui() != null ? Globals.getGui().getEditor().getCurrentOpenDirectory() : System.getProperty("user.dir");
+            JFileChooser chooser = new JFileChooser(dir);
+            chooser.setDialogTitle("Source Script File");
+            if (chooser.showOpenDialog(Globals.getGui()) == JFileChooser.APPROVE_OPTION) {
+                java.io.File file = chooser.getSelectedFile();
+                scriptExecutor.submit(() -> engine.sourceFile(file));
+            }
+        });
+        JButton saveBtn = new JButton("Save Log...");
+        saveBtn.setToolTipText("Save replayable command log to a file");
+        saveBtn.addActionListener(e -> {
+            String dir = Globals.getGui() != null ? Globals.getGui().getEditor().getCurrentSaveDirectory() : System.getProperty("user.dir");
+            JFileChooser chooser = new JFileChooser(dir);
+            chooser.setDialogTitle("Save Replayable Script Log");
+            chooser.setSelectedFile(new java.io.File(dir, "session.rars"));
+            if (chooser.showSaveDialog(Globals.getGui()) == JFileChooser.APPROVE_OPTION) {
+                try {
+                    engine.saveLog(chooser.getSelectedFile());
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(Globals.getGui(),
+                            "Failed to save script log:\n" + ex.getMessage(),
+                            "Save Script Log",
+                            JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        });
+
+        Box btns = Box.createVerticalBox();
+        btns.add(Box.createVerticalGlue());
+        btns.add(sourceBtn);
+        btns.add(Box.createVerticalStrut(4));
+        btns.add(saveBtn);
+        btns.add(Box.createVerticalStrut(4));
+        btns.add(clearBtn);
+        btns.add(Box.createVerticalGlue());
+        JPanel left = new JPanel(new BorderLayout());
+        left.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
+        left.add(btns, BorderLayout.CENTER);
+
+        JPanel inputBar = new JPanel(new BorderLayout(4, 0));
+        inputBar.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
+        inputBar.add(new JLabel("> "), BorderLayout.WEST);
+        inputBar.add(inputField, BorderLayout.CENTER);
+
+        scriptTab.add(left, BorderLayout.WEST);
+        scriptTab.add(new JScrollPane(scriptOutput, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED), BorderLayout.CENTER);
+        scriptTab.add(inputBar, BorderLayout.SOUTH);
+    }
+
+    public void setScriptTabVisible(boolean visible) {
+        int idx = indexOfComponent(scriptTab);
+        if (visible && idx < 0) {
+            addTab("Script", scriptTab);
+            setToolTipTextAt(indexOfComponent(scriptTab), "Interactive scripting console (type 'help' for commands)");
+            setSelectedComponent(scriptTab);
+        } else if (!visible && idx >= 0) {
+            removeTabAt(idx);
+        }
     }
 
     // Center given button in a box, centered vertically and 6 pixels on left and right

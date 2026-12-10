@@ -267,7 +267,16 @@ Groups</a></li>
 </ul></li>
 <li><a href="#rvv-examples" id="toc-rvv-examples">6. RVV
 Examples</a></li>
-<li><a href="#limitations-memory-protection" id="toc-limitations-memory-protection">7. Limitations &amp; Memory
+<li><a href="#embedded-scripting-language" id="toc-embedded-scripting-language">7. Embedded Scripting Language</a>
+<ul>
+<li><a href="#enabling-and-launching-scripting" id="toc-enabling-and-launching-scripting">Enabling and Launching
+Scripting</a></li>
+<li><a href="#available-commands" id="toc-available-commands">Available
+Commands</a></li>
+<li><a href="#replayable-logs" id="toc-replayable-logs">Replayable
+Logs</a></li>
+</ul></li>
+<li><a href="#limitations-memory-protection" id="toc-limitations-memory-protection">8. Limitations &amp; Memory
 Protection</a></li>
 </ul>
 </nav>
@@ -703,7 +712,145 @@ clamping (<code>vmslt.vx</code>, <code>vmsgt.vx</code>,
 <span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">sub</span> t0<span class="op">,</span> t0<span class="op">,</span> t4</span>
 <span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    bnez t0<span class="op">,</span> loop</span></code></pre></div>
 <hr />
-<h1 id="limitations-memory-protection">7. Limitations &amp; Memory
+<h1 id="embedded-scripting-language">7. Embedded Scripting Language</h1>
+<p>RARS-VECT includes an embedded scripting language for automating
+program loading, assembly, breakpoints, execution, and inspection of
+registers and memory. For the formal EBNF grammar, see <a href="scripting-grammar.md">scripting-grammar.md</a>.</p>
+<h2 id="enabling-and-launching-scripting">Enabling and Launching
+Scripting</h2>
+<p>The scripting console is <strong>off by default</strong> and can be
+activated from either the GUI or the CLI:</p>
+<ul>
+<li><p><strong>GUI</strong>: Enable <strong>Settings → Enable Scripting
+Console</strong> to open the <strong>Script</strong> tab in the bottom
+Messages pane. The tab provides an interactive command prompt (with
+Up/Down history), <strong>Source…</strong> to run a script file,
+<strong>Save Log…</strong> to export a replayable session log, and
+<strong>Clear</strong>.</p></li>
+<li><p><strong>CLI (GUI mode)</strong>: Pass <code>g script</code> to
+open the GUI with the Script tab enabled, or
+<code>g script &lt;file&gt;</code> to run <code>&lt;file&gt;</code>
+automatically before entering GUI mode:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars-vect.jar g script init.rars</span></code></pre></div></li>
+<li><p><strong>CLI (headless mode)</strong>: Run a script file
+headlessly (or interactively on <code>stdin</code> when
+<code>&lt;file&gt;</code> is omitted):</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">java</span> <span class="at">-jar</span> rars-vect.jar nc script init.rars</span></code></pre></div></li>
+</ul>
+<h2 id="available-commands">Available Commands</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Command</th>
+<th>Aliases</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>load &lt;file&gt;</code></td>
+<td>—</td>
+<td>Load an assembly source file (relative paths resolve from the
+current script or working directory).</td>
+</tr>
+<tr class="even">
+<td><code>assemble</code></td>
+<td>—</td>
+<td>Assemble the currently loaded program.</td>
+</tr>
+<tr class="odd">
+<td><code>break &lt;addr\|label&gt; [if &lt;cond&gt;] [count &lt;N&gt;]</code></td>
+<td><code>b</code></td>
+<td>Set an unconditional or conditional breakpoint on registers/memory;
+optional <code>count N</code> breaks only on every <code>N</code>-th
+matching hit.</td>
+</tr>
+<tr class="even">
+<td><code>unbreak &lt;addr\|label&gt;</code></td>
+<td>—</td>
+<td>Remove the breakpoint at the given address or label.</td>
+</tr>
+<tr class="odd">
+<td><code>clearbreaks</code></td>
+<td>—</td>
+<td>Remove all breakpoints.</td>
+</tr>
+<tr class="even">
+<td><code>run [maxSteps]</code></td>
+<td><code>r</code></td>
+<td>Run the assembled program until exit, breakpoint, or
+<code>maxSteps</code> (<code>0</code> = unlimited).</td>
+</tr>
+<tr class="odd">
+<td><code>step [N]</code></td>
+<td><code>s</code></td>
+<td>Execute <code>N</code> instructions (default <code>1</code>).</td>
+</tr>
+<tr class="even">
+<td><code>reset</code></td>
+<td>—</td>
+<td>Reset registers, memory, and breakpoint hit counters.</td>
+</tr>
+<tr class="odd">
+<td><code>reg [name\|all]</code></td>
+<td>—</td>
+<td>Display one register (<code>t0</code>, <code>$t0</code>,
+<code>pc</code>, <code>f0</code>, CSR name) or all integer registers
+(<code>all</code> or omitted).</td>
+</tr>
+<tr class="even">
+<td><code>mem &lt;addr\|label&gt; [count]</code></td>
+<td>—</td>
+<td>Display <code>count</code> 32-bit words starting at
+<code>addr</code> or <code>label</code> (default <code>1</code>).</td>
+</tr>
+<tr class="odd">
+<td><code>mem8 &lt;addr\|label&gt; [count]</code></td>
+<td>—</td>
+<td>Display <code>count</code> bytes starting at <code>addr</code> or
+<code>label</code> (default <code>1</code>).</td>
+</tr>
+<tr class="even">
+<td><code>mem16 &lt;addr\|label&gt; [count]</code></td>
+<td>—</td>
+<td>Display <code>count</code> 16-bit halfwords starting at
+<code>addr</code> or <code>label</code> (default <code>1</code>).</td>
+</tr>
+<tr class="odd">
+<td><code>print[/x\|/d\|/u\|/b] &lt;expr\|&quot;text&quot;&gt;</code></td>
+<td><code>p</code></td>
+<td>Print a quoted string literal or evaluate a register/memory
+expression in hex (<code>/x</code>, default), signed decimal
+(<code>/d</code>), unsigned decimal (<code>/u</code>), or binary
+(<code>/b</code>).</td>
+</tr>
+<tr class="even">
+<td><code>source &lt;file&gt;</code></td>
+<td>—</td>
+<td>Load and execute commands from another script file (supports nested
+sourcing).</td>
+</tr>
+<tr class="odd">
+<td><code>help [command]</code></td>
+<td>—</td>
+<td>List all available commands or show usage for a specific
+command.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="replayable-logs">Replayable Logs</h2>
+<p>Every command executed in the Script console is logged verbatim, with
+its output prefixed by <code>#</code>. Saving a session with
+<strong>Save Log…</strong> produces a valid script file that can be
+replayed directly with <code>source &lt;file&gt;</code> or
+<code>java -jar rars-vect.jar nc script &lt;file&gt;</code>.</p>
+<hr />
+<h1 id="limitations-memory-protection">8. Limitations &amp; Memory
 Protection</h1>
 <ul>
 <li><strong>No Self-Modifying Code</strong>: Reading or writing

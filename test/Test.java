@@ -77,6 +77,55 @@ public class Test {
         checkInstructionTrace();
         checkPackedSimd();
         checkConditionalBreakpoints();
+        checkScripting();
+    }
+
+    public static void checkScripting() {
+        try {
+            rars.simulator.ScriptEngine engine = rars.simulator.ScriptEngine.getInstance();
+            engine.clearLog();
+            java.util.List<String> outputs = new java.util.ArrayList<>();
+            rars.simulator.ScriptEngine.ScriptListener listener = new rars.simulator.ScriptEngine.ScriptListener() {
+                @Override public void onOutput(String line) { outputs.add(line); }
+                @Override public void onLogUpdated() {}
+            };
+            engine.addListener(listener);
+            try {
+                boolean ok = engine.executeLine("load examples/rvv/vec_add.s")
+                        && engine.executeLine("assemble")
+                        && engine.executeLine("break loop count 1")
+                        && engine.executeLine("run")
+                        && engine.executeLine("print/d t0")
+                        && engine.executeLine("mem arr_a 2")
+                        && engine.executeLine("print \"script-ok\"");
+                if (!ok) {
+                    System.out.println("Scripting test failed:\n" + String.join("\n", outputs));
+                    System.exit(1);
+                }
+                String joined = String.join("\n", outputs);
+                if (!joined.contains("6") || !joined.contains("script-ok") || !joined.contains("0x0000000a")) {
+                    System.out.println("Scripting test output mismatch:\n" + joined);
+                    System.exit(1);
+                }
+
+                // Verify replayable log can be saved and re-sourced
+                java.io.File tmpScript = java.io.File.createTempFile("rars_replay_", ".rars");
+                tmpScript.deleteOnExit();
+                engine.saveLog(tmpScript);
+                outputs.clear();
+                engine.clearLog();
+                if (!engine.sourceFile(tmpScript)) {
+                    System.out.println("Scripting replay test failed:\n" + String.join("\n", outputs));
+                    System.exit(1);
+                }
+            } finally {
+                engine.removeListener(listener);
+                engine.clearLog();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.exit(1);
+        }
     }
 
     public static void checkConditionalBreakpoints() {

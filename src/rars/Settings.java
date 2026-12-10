@@ -174,7 +174,11 @@ public class Settings extends Observable {
         /**
          * Flag to log both instruction fetches (FETCH) and data accesses (READ/WRITE) with # SRC mapping.
          */
-        TRACE_ID_COMBINED("TraceIdCombined", false);
+        TRACE_ID_COMBINED("TraceIdCombined", false),
+        /**
+         * Flag to enable the embedded scripting console in the GUI.
+         */
+        SCRIPTING_ENABLED("ScriptingEnabled", false);
 
         // TODO: add option for turning off user trap handling and interrupts
         private String name;

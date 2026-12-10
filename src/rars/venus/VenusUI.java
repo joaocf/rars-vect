@@ -98,7 +98,7 @@ public class VenusUI extends JFrame {
     private JMenuItem editUndo, editRedo, editCut, editCopy, editPaste, editFindReplace, editSelectAll;
     private JMenuItem runGo, runStep, runBackstep, runReset, runAssemble, runStop, runPause, runClearBreakpoints, runToggleBreakpoints;
     private JCheckBoxMenuItem settingsLabel, settingsPopupInput, settingsValueDisplayBase, settingsAddressDisplayBase,
-            settingsExtended, settingsPExtension, settingsAssembleOnOpen, settingsAssembleAll, settingsAssembleOpen, settingsWarningsAreErrors,
+            settingsExtended, settingsPExtension, settingsScripting, settingsAssembleOnOpen, settingsAssembleAll, settingsAssembleOpen, settingsWarningsAreErrors,
             settingsStartAtMain, settingsProgramArguments, settingsDeriveCurrentWorkingDirectory;
     private JMenuItem settingsExceptionHandler, settingsEditor, settingsFonts, settingsHighlighting, settingsMemoryConfiguration, settingsTrace;
     private JMenuItem helpHelp, helpAbout;
@@ -122,7 +122,7 @@ public class VenusUI extends JFrame {
     private Action runAssembleAction, runGoAction, runStepAction, runBackstepAction, runResetAction,
             runStopAction, runPauseAction, runClearBreakpointsAction, runToggleBreakpointsAction;
     private Action settingsLabelAction, settingsPopupInputAction, settingsValueDisplayBaseAction, settingsAddressDisplayBaseAction,
-            settingsExtendedAction, settingsPExtensionAction, settingsAssembleOnOpenAction, settingsAssembleOpenAction, settingsAssembleAllAction,
+            settingsExtendedAction, settingsPExtensionAction, settingsScriptingAction, settingsAssembleOnOpenAction, settingsAssembleOpenAction, settingsAssembleAllAction,
             settingsWarningsAreErrorsAction, settingsStartAtMainAction, settingsProgramArgumentsAction,
             settingsExceptionHandlerAction, settingsEditorAction, settingsFontsAction, settingsHighlightingAction, settingsMemoryConfigurationAction, settingsTraceAction,
             settingsDeriveCurrentWorkingDirectoryAction;
@@ -495,6 +495,15 @@ public class VenusUI extends JFrame {
                     }
                 }
             };
+            settingsScriptingAction = new SettingsAction("Enable Scripting Console",
+                    "Show interactive Script console tab in the bottom Messages pane",
+                    Settings.Bool.SCRIPTING_ENABLED) {
+                public void handler(boolean enabled) {
+                    if (messagesPane != null) {
+                        messagesPane.setScriptTabVisible(enabled);
+                    }
+                }
+            };
             settingsAssembleOnOpenAction = new SettingsAction("Assemble file upon opening",
                     "If set, a file will be automatically assembled as soon as it is opened.  File Open dialog will show most recently opened file.",
                     Settings.Bool.ASSEMBLE_ON_OPEN);
@@ -711,6 +720,8 @@ public class VenusUI extends JFrame {
         settingsExtended.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.EXTENDED_ASSEMBLER_ENABLED));
         settingsPExtension = new JCheckBoxMenuItem(settingsPExtensionAction);
         settingsPExtension.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.P_EXTENSION_ENABLED));
+        settingsScripting = new JCheckBoxMenuItem(settingsScriptingAction);
+        settingsScripting.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.SCRIPTING_ENABLED));
         settingsDeriveCurrentWorkingDirectory = new JCheckBoxMenuItem(settingsDeriveCurrentWorkingDirectoryAction);
         settingsDeriveCurrentWorkingDirectory.setSelected(Globals.getSettings().getBooleanSetting(Settings.Bool.DERIVE_CURRENT_WORKING_DIRECTORY));
         settingsAssembleOnOpen = new JCheckBoxMenuItem(settingsAssembleOnOpenAction);
@@ -747,6 +758,7 @@ public class VenusUI extends JFrame {
         settings.addSeparator();
         settings.add(settingsExtended);
         settings.add(settingsPExtension);
+        settings.add(settingsScripting);
 
         JMenu settingsVlenMenu = new JMenu("Vector VLEN");
         ButtonGroup vlenGroup = new ButtonGroup();
@@ -1246,6 +1258,30 @@ public class VenusUI extends JFrame {
      *
      * @return RegistersPane object associated with the GUI.
      **/
+
+    public void runScriptAssemble() {
+        runAssembleAction.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "script"));
+    }
+
+    public void runScriptReset() {
+        runResetAction.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "script"));
+    }
+
+    public void refreshAfterScriptRun(Simulator.Reason reason) {
+        registersPane.getRegistersWindow().updateRegisters();
+        registersPane.getFloatingPointWindow().updateRegisters();
+        registersPane.getControlAndStatusWindow().updateRegisters();
+        registersPane.getVectorWindow().updateRegisters();
+        mainPane.getExecutePane().getDataSegmentWindow().updateValues();
+        mainPane.getExecutePane().getTextSegmentWindow().highlightStepAtPC();
+        if (reason == Simulator.Reason.BREAKPOINT || reason == Simulator.Reason.PAUSE || reason == Simulator.Reason.MAX_STEPS) {
+            FileStatus.set(FileStatus.RUNNABLE);
+            setMenuState(FileStatus.RUNNABLE);
+        } else {
+            FileStatus.set(FileStatus.TERMINATED);
+            setMenuState(FileStatus.TERMINATED);
+        }
+    }
 
     public RegistersPane getRegistersPane() {
         return registersPane;

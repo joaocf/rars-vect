@@ -52,6 +52,13 @@ public final class BreakpointCondition {
     }
 
     /**
+     * Evaluates a value expression (register, mem[...], or integer literal) against current simulator state.
+     */
+    public static int evalValue(String expr) throws AddressErrorException {
+        return parseValue(expr).eval();
+    }
+
+    /**
      * Evaluates condition (if any) and hit count; returns true when execution should break.
      */
     public boolean shouldBreak() {

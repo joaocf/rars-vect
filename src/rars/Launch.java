@@ -121,6 +121,8 @@ public class Launch {
     private boolean assembleProject; // assemble only the given file or all files in its directory
     private boolean printListing;    // print assembled code, symbol table, and segment summary
     private String traceOutputPath = null; // optional output path for Combined I+D trace
+    private boolean scriptingEnabled = false;
+    private String startupScriptPath = null;
     private boolean countInstructions; // Whether to count and report number of instructions executed
     private static final String rangeSeparator = "-";
     private static final int memoryWordsPerLine = 4; // display 4 memory words, tab separated, per line
@@ -169,7 +171,20 @@ public class Launch {
         } else { // running from command line.
             // assure command mode works in headless environment (generates exception if not)
             System.setProperty("java.awt.headless", "true");
-            
+            if (startupScriptPath != null && filenameList.isEmpty()) {
+                Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.RV64_ENABLED, rv64);
+                InstructionSet.rv64 = rv64;
+                Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.P_EXTENSION_ENABLED, pExt);
+                InstructionSet.pExt = pExt;
+                Globals.instructionSet.populate();
+                rars.simulator.ScriptEngine engine = rars.simulator.ScriptEngine.getInstance();
+                engine.addListener(new rars.simulator.ScriptEngine.ScriptListener() {
+                    @Override public void onOutput(String line) { out.println(line); }
+                    @Override public void onLogUpdated() {}
+                });
+                boolean ok = engine.sourceFile(new File(startupScriptPath));
+                System.exit(ok ? Globals.exitCode : 1);
+            }
             dumpSegments(runCommand());
             System.exit(Globals.exitCode);
         }
@@ -237,12 +252,22 @@ public class Launch {
 
     private void launchIDE() {
         // System.setProperty("apple.laf.useScreenMenuBar", "true"); // Puts RARS menu on Mac OS menu bar
+        if (scriptingEnabled) {
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.SCRIPTING_ENABLED, true);
+        }
         SwingUtilities.invokeLater(
                 new Runnable() {
                     public void run() {
                         //Turn off metal's use of bold fonts
                         //UIManager.put("swing.boldMetal", Boolean.FALSE);
                         new VenusUI("RARS-VECT " + Globals.version, filenameList);
+                        if (startupScriptPath != null) {
+                            File scriptFile = new File(startupScriptPath);
+                            Thread t = new Thread(() -> rars.simulator.ScriptEngine.getInstance().sourceFile(scriptFile),
+                                    "RarsStartupScript");
+                            t.setDaemon(true);
+                            t.start();
+                        }
                     }
                 });
     }
@@ -358,6 +383,13 @@ public class Launch {
                     argsOK = false;
                 } else {
                     traceOutputPath = args[++i];
+                }
+                continue;
+            }
+            if (args[i].toLowerCase().equals("script") || args[i].toLowerCase().equals("scripting")) {
+                scriptingEnabled = true;
+                if (i + 1 < args.length && new File(args[i + 1]).isFile()) {
+                    startupScriptPath = args[++i];
                 }
                 continue;
             }
@@ -778,6 +810,7 @@ public class Launch {
         out.println("     ic  -- display count of basic instructions 'executed'");
         out.println("    lst  -- assemble only and print listing (code, symbols, data segment); alias: list");
         out.println("  trace <file> -- enable Combined I+D trace (with # SRC) and write to <file>");
+        out.println("  script [file] -- enable scripting console (and optionally run [file] on startup or headlessly)");
         out.println("     mc <config>  -- set memory configuration.  Argument <config> is");
         out.println("            case-sensitive and possible values are: Default for the default");
         out.println("            32-bit address space, CompactDataAtZero for a 32KB memory with");

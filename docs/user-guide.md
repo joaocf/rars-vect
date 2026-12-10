@@ -179,7 +179,51 @@ loop:
 
 ---
 
-# 7. Limitations & Memory Protection
+# 7. Embedded Scripting Language
+
+RARS-VECT includes an embedded scripting language for automating program loading, assembly, breakpoints, execution, and inspection of registers and memory. For the formal EBNF grammar, see [scripting-grammar.md](scripting-grammar.md).
+
+## Enabling and Launching Scripting
+
+The scripting console is **off by default** and can be activated from either the GUI or the CLI:
+
+- **GUI**: Enable **Settings → Enable Scripting Console** to open the **Script** tab in the bottom Messages pane. The tab provides an interactive command prompt (with Up/Down history), **Source...** to run a script file, **Save Log...** to export a replayable session log, and **Clear**.
+- **CLI (GUI mode)**: Pass `g script` to open the GUI with the Script tab enabled, or `g script <file>` to run `<file>` automatically before entering GUI mode:
+  ```bash
+  java -jar rars-vect.jar g script init.rars
+  ```
+- **CLI (headless mode)**: Run a script file headlessly (or interactively on `stdin` when `<file>` is omitted):
+  ```bash
+  java -jar rars-vect.jar nc script init.rars
+  ```
+
+## Available Commands
+
+| Command | Aliases | Description |
+|---|---|---|
+| `load <file>` | — | Load an assembly source file (relative paths resolve from the current script or working directory). |
+| `assemble` | — | Assemble the currently loaded program. |
+| `break <addr\|label> [if <cond>] [count <N>]` | `b` | Set an unconditional or conditional breakpoint on registers/memory; optional `count N` breaks only on every `N`-th matching hit. |
+| `unbreak <addr\|label>` | — | Remove the breakpoint at the given address or label. |
+| `clearbreaks` | — | Remove all breakpoints. |
+| `run [maxSteps]` | `r` | Run the assembled program until exit, breakpoint, or `maxSteps` (`0` = unlimited). |
+| `step [N]` | `s` | Execute `N` instructions (default `1`). |
+| `reset` | — | Reset registers, memory, and breakpoint hit counters. |
+| `reg [name\|all]` | — | Display one register (`t0`, `$t0`, `pc`, `f0`, CSR name) or all integer registers (`all` or omitted). |
+| `mem <addr\|label> [count]` | — | Display `count` 32-bit words starting at `addr` or `label` (default `1`). |
+| `mem8 <addr\|label> [count]` | — | Display `count` bytes starting at `addr` or `label` (default `1`). |
+| `mem16 <addr\|label> [count]` | — | Display `count` 16-bit halfwords starting at `addr` or `label` (default `1`). |
+| `print[/x\|/d\|/u\|/b] <expr\|"text">` | `p` | Print a quoted string literal or evaluate a register/memory expression in hex (`/x`, default), signed decimal (`/d`), unsigned decimal (`/u`), or binary (`/b`). |
+| `source <file>` | — | Load and execute commands from another script file (supports nested sourcing). |
+| `help [command]` | — | List all available commands or show usage for a specific command. |
+
+## Replayable Logs
+
+Every command executed in the Script console is logged verbatim, with its output prefixed by `# `. Saving a session with **Save Log...** produces a valid script file that can be replayed directly with `source <file>` or `java -jar rars-vect.jar nc script <file>`.
+
+---
+
+# 8. Limitations & Memory Protection
 
 - **No Self-Modifying Code**: Reading or writing `.text` segment addresses from a running program raises a `LOAD_ACCESS_FAULT` or `STORE_ACCESS_FAULT`.
 - **RV32 & `ELEN = 32` Only**: 64-bit vector elements (`e64`) and widening FP (`Zve64d`) are not supported.

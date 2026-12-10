@@ -484,6 +484,39 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
         return new HashMap<>(breakpointConditions);
     }
 
+    public void setBreakpointFromScript(int addr, BreakpointCondition cond) {
+        if (intAddresses == null) {
+            return;
+        }
+        for (int row = 0; row < intAddresses.length; row++) {
+            if (intAddresses[row] == addr) {
+                if (cond == null || cond.isTrivial()) {
+                    breakpointConditions.remove(addr);
+                } else {
+                    breakpointConditions.put(addr, cond);
+                }
+                tableModel.setValueAt(Boolean.TRUE, row, BREAK_COLUMN);
+                table.repaint();
+                return;
+            }
+        }
+        throw new IllegalArgumentException("No instruction at address " + rars.util.Binary.intToHexString(addr));
+    }
+
+    public void removeBreakpointFromScript(int addr) {
+        if (intAddresses == null) {
+            return;
+        }
+        for (int row = 0; row < intAddresses.length; row++) {
+            if (intAddresses[row] == addr) {
+                breakpointConditions.remove(addr);
+                tableModel.setValueAt(Boolean.FALSE, row, BREAK_COLUMN);
+                table.repaint();
+                return;
+            }
+        }
+    }
+
     private void showConditionalBreakpointDialog(int modelRow) {
         int addr = intAddresses[modelRow];
         BreakpointCondition existing = breakpointConditions.get(addr);
