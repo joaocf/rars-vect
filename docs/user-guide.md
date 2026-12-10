@@ -219,9 +219,12 @@ The scripting console is **off by default** and can be activated from either the
 | `bt` | `backtrace` | Display the current call stack backtrace (frame `#0` = innermost). |
 | `stack [count]` | — | Display call frames and `count` 32-bit stack words from `sp` (default `32`). |
 | `frame [k]` | — | Inspect call stack frame `k` (default `0`) and its stack words. |
-| `print[/x\|/d\|/u\|/b] <expr\|"text">` | `p` | Print a quoted string literal or evaluate an expression (including `stack[off]`, `frame[k].sp\|fp\|pc\|ra\|callsite\|size`, `frame[k][off]`, `framedepth`, `cap(name)`, `breakhits(target)`). |
-| `set <var> [=] <expr\|"text">` | — | Assign a script variable (interpolated as `$var` or `${var}`). |
+| `print[/x\|/d\|/u\|/b\|/f\|/fx\|/f64\|/fx64] <expr\|"text">` | `p` | Print a string literal or evaluate an expression in hex (`/x`), signed decimal (`/d`), unsigned decimal (`/u`), binary (`/b`), IEEE-754 float (`/f`, `/f64`), or IEEE-754 hex bits (`/fx`, `/fx64`). |
+| `set <var> [=] <expr\|"text">` | — | Assign a script variable (supports hex `0x...`, binary `0b...`, signed decimal, unsigned decimal `...u`, and float literals). |
 | `unset <var>` | — | Remove a script variable. |
+| `setreg <reg> <val>` | — | Write an integer, CSR, or IEEE-754 floating-point register (accepts `0x...` IEEE-754 hex or float/double literals). |
+| `setmem <addr\|label> <val>` | — | Write a 32-bit word (or IEEE-754 binary32 hex/float) to memory. |
+| `setmem64 <addr\|label> <val>` | — | Write a 64-bit IEEE-754 doubleword (hex or double literal) to memory. |
 | `caps` | — | Display all simulator capabilities (`rv64`, `fp`, `p`, `rvv`, `vlen`, `elen`, `pseudo`, `smc`, `start_at_main`, `gui`, `assembled`). |
 | `cap <name>` | — | Query a single capability (`1`/`0`, or integer value for `vlen`/`elen`); also usable in expressions as `cap(name)`. |
 | `if <cond> ... [elif <cond> ...] [else ...] endif` | — | Conditional block execution (supports `&&`, `\|\|`, `!`, comparisons, and `cap(name)`). |
@@ -250,7 +253,17 @@ Every command executed in the Script console is logged verbatim, with its output
 
 ---
 
-# 8. Limitations & Memory Protection
+# 8. Debugging, Stack Inspection & Local Labels
+
+- **Conditional Breakpoints**: Right-click any breakpoint checkbox in the **Text Segment** window (or use `break <addr|label> [if <cond>] [count <N>]` in scripts) to set register/memory conditions and a hit-count threshold `N`.
+- **Stack Tab**: The **Stack** tab in the right-hand `RegistersPane` displays active call frames (`#`, `Function`, `Entry PC`, `Return PC`, `Entry SP`, `Size`) alongside stack memory relative to `sp`.
+- **Local Labels**:
+  - **Numeric local labels** (`1:`, `1b`, `1f`): `1b` branches backward to the nearest preceding `1:`; `1f` branches forward to the nearest following `1:`.
+  - **Dot-scoped local labels** (`.name:`): Repeated `.name:` labels in a file are scoped to their enclosing non-dot label, while unique `.name:` labels remain accessible file-wide.
+
+---
+
+# 9. Limitations & Memory Protection
 
 - **No Self-Modifying Code**: Reading or writing `.text` segment addresses from a running program raises a `LOAD_ACCESS_FAULT` or `STORE_ACCESS_FAULT`.
 - **RV32 & `ELEN = 32` Only**: 64-bit vector elements (`e64`) and widening FP (`Zve64d`) are not supported.

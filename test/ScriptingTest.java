@@ -111,7 +111,7 @@ public class ScriptingTest {
                     "HELP print");
             assertContains(out, "Loaded ", "load");
             assertContains(out, "Assembled ", "assemble");
-            assertContains(out, "print[/x|/d|/u|/b]", "help print");
+            assertContains(out, "print[/x|/d|/u|/b|/f|/fx|/f64|/fx64]", "help print");
 
             // 2. Variables, literals (dec, hex, bin), print formats, unset
             out = runLines(engine, outputs,
@@ -311,11 +311,42 @@ public class ScriptingTest {
             engine.clearLog();
             assertTrue(engine.sourceFile(logFile), "replay saved log");
 
-            // 9. Error cases (must return false cleanly without crashing)
+            // 9. Unsigned decimal vs signed decimal & IEEE-754 FP hex read/write
+            out = runLines(engine, outputs,
+                    "set uval = 3000000000u",
+                    "print $uval",
+                    "if $uval > 0 && 0x80000000 > 1u && -1 > 10u",
+                    "  print \"unsigned-cmp-ok\"",
+                    "endif",
+                    "unset uval",
+                    "setreg ft0 0x3fc00000",
+                    "reg ft0",
+                    "print/f ft0",
+                    "print/fx ft0",
+                    "setreg ft1 1.5f",
+                    "print/fx ft1",
+                    "setreg ft2 0x400921fb54442d18",
+                    "print/f64 ft2",
+                    "print/fx64 ft2",
+                    "setmem words_val 0xc0400000",
+                    "print/f mem[words_val]",
+                    "setmem64 words_val 0x4000000000000000",
+                    "mem words_val 2");
+            assertContains(out, "3000000000u (0xb2d05e00)", "unsigned decimal print");
+            assertContains(out, "unsigned-cmp-ok", "unsigned comparison");
+            assertContains(out, "1.5 (0x3fc00000)", "print/f ft0");
+            assertContains(out, "0x3fc00000", "print/fx ft1");
+            assertContains(out, "3.141592653589793 (0x400921fb54442d18)", "print/f64 ft2");
+            assertContains(out, "-3.0 (0xc0400000)", "setmem + print/f");
+            assertContains(out, "0x40000000", "setmem64 high word");
+
+            // 10. Error cases (must return false cleanly without crashing)
             assertTrue(!engine.executeLine("unknowncmd"), "unknown command fails cleanly");
             assertTrue(!engine.executeLine("breakloop"), "breakloop outside loop fails");
             assertTrue(!engine.executeLine("endif"), "stray endif fails");
             assertTrue(!engine.executeLine("cap nonexistent"), "unknown capability fails");
+            assertTrue(!engine.executeLine("print 3000000000"), "unmarked >INT_MAX decimal rejected");
+            assertTrue(!engine.executeLine("print -5u"), "negative unsigned literal rejected");
 
             System.out.println("ScriptingTest: ALL " + passed + " assertions passed.");
         } finally {

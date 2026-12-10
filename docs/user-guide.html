@@ -276,7 +276,9 @@ Commands</a></li>
 <li><a href="#replayable-logs" id="toc-replayable-logs">Replayable
 Logs</a></li>
 </ul></li>
-<li><a href="#limitations-memory-protection" id="toc-limitations-memory-protection">8. Limitations &amp; Memory
+<li><a href="#debugging-stack-inspection-local-labels" id="toc-debugging-stack-inspection-local-labels">8. Debugging, Stack
+Inspection &amp; Local Labels</a></li>
+<li><a href="#limitations-memory-protection" id="toc-limitations-memory-protection">9. Limitations &amp; Memory
 Protection</a></li>
 </ul>
 </nav>
@@ -858,19 +860,20 @@ innermost).</td>
 its stack words.</td>
 </tr>
 <tr class="odd">
-<td><code>print[/x\|/d\|/u\|/b] &lt;expr\|&quot;text&quot;&gt;</code></td>
+<td><code>print[/x\|/d\|/u\|/b\|/f\|/fx\|/f64\|/fx64] &lt;expr\|&quot;text&quot;&gt;</code></td>
 <td><code>p</code></td>
-<td>Print a quoted string literal or evaluate an expression (including
-<code>stack[off]</code>,
-<code>frame[k].sp\|fp\|pc\|ra\|callsite\|size</code>,
-<code>frame[k][off]</code>, <code>framedepth</code>,
-<code>cap(name)</code>, <code>breakhits(target)</code>).</td>
+<td>Print a string literal or evaluate an expression in hex
+(<code>/x</code>), signed decimal (<code>/d</code>), unsigned decimal
+(<code>/u</code>), binary (<code>/b</code>), IEEE-754 float
+(<code>/f</code>, <code>/f64</code>), or IEEE-754 hex bits
+(<code>/fx</code>, <code>/fx64</code>).</td>
 </tr>
 <tr class="even">
 <td><code>set &lt;var&gt; [=] &lt;expr\|&quot;text&quot;&gt;</code></td>
 <td>—</td>
-<td>Assign a script variable (interpolated as <code>$var</code> or
-<code>${var}</code>).</td>
+<td>Assign a script variable (supports hex <code>0x...</code>, binary
+<code>0b...</code>, signed decimal, unsigned decimal <code>...u</code>,
+and float literals).</td>
 </tr>
 <tr class="odd">
 <td><code>unset &lt;var&gt;</code></td>
@@ -878,6 +881,23 @@ its stack words.</td>
 <td>Remove a script variable.</td>
 </tr>
 <tr class="even">
+<td><code>setreg &lt;reg&gt; &lt;val&gt;</code></td>
+<td>—</td>
+<td>Write an integer, CSR, or IEEE-754 floating-point register (accepts
+<code>0x...</code> IEEE-754 hex or float/double literals).</td>
+</tr>
+<tr class="odd">
+<td><code>setmem &lt;addr\|label&gt; &lt;val&gt;</code></td>
+<td>—</td>
+<td>Write a 32-bit word (or IEEE-754 binary32 hex/float) to memory.</td>
+</tr>
+<tr class="even">
+<td><code>setmem64 &lt;addr\|label&gt; &lt;val&gt;</code></td>
+<td>—</td>
+<td>Write a 64-bit IEEE-754 doubleword (hex or double literal) to
+memory.</td>
+</tr>
+<tr class="odd">
 <td><code>caps</code></td>
 <td>—</td>
 <td>Display all simulator capabilities (<code>rv64</code>,
@@ -886,27 +906,27 @@ its stack words.</td>
 <code>start_at_main</code>, <code>gui</code>,
 <code>assembled</code>).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>cap &lt;name&gt;</code></td>
 <td>—</td>
 <td>Query a single capability (<code>1</code>/<code>0</code>, or integer
 value for <code>vlen</code>/<code>elen</code>); also usable in
 expressions as <code>cap(name)</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>if &lt;cond&gt; ... [elif &lt;cond&gt; ...] [else ...] endif</code></td>
 <td>—</td>
 <td>Conditional block execution (supports <code>&amp;&amp;</code>,
 <code>\|\|</code>, <code>!</code>, comparisons, and
 <code>cap(name)</code>).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>while &lt;cond&gt; ... endwhile</code></td>
 <td>—</td>
 <td>Loop while <code>&lt;cond&gt;</code> evaluates to true
 (<code>breakloop</code> / <code>continue</code> supported).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>foreach &lt;var&gt; in &lt;items&gt; ... endforeach</code></td>
 <td>—</td>
 <td>Iterate over <code>regs</code>, <code>fregs</code>,
@@ -914,19 +934,19 @@ expressions as <code>cap(name)</code>.</td>
 <code>frames</code>, a numeric range <code>start..end</code>, or an
 explicit word list.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>breakloop</code> / <code>continue</code></td>
 <td>—</td>
 <td>Exit or skip to the next iteration of the innermost
 <code>while</code>/<code>foreach</code> loop.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>source &lt;file&gt;</code></td>
 <td>—</td>
 <td>Load and execute commands from another script file (supports nested
 sourcing).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>help [command]</code></td>
 <td>—</td>
 <td>List all available commands or show usage for a specific
@@ -951,7 +971,33 @@ its output prefixed by <code>#</code>. Saving a session with
 replayed directly with <code>source &lt;file&gt;</code> or
 <code>java -jar rars-vect.jar nc script &lt;file&gt;</code>.</p>
 <hr />
-<h1 id="limitations-memory-protection">8. Limitations &amp; Memory
+<h1 id="debugging-stack-inspection-local-labels">8. Debugging, Stack
+Inspection &amp; Local Labels</h1>
+<ul>
+<li><strong>Conditional Breakpoints</strong>: Right-click any breakpoint
+checkbox in the <strong>Text Segment</strong> window (or use
+<code>break &lt;addr|label&gt; [if &lt;cond&gt;] [count &lt;N&gt;]</code>
+in scripts) to set register/memory conditions and a hit-count threshold
+<code>N</code>.</li>
+<li><strong>Stack Tab</strong>: The <strong>Stack</strong> tab in the
+right-hand <code>RegistersPane</code> displays active call frames
+(<code>#</code>, <code>Function</code>, <code>Entry PC</code>,
+<code>Return PC</code>, <code>Entry SP</code>, <code>Size</code>)
+alongside stack memory relative to <code>sp</code>.</li>
+<li><strong>Local Labels</strong>:
+<ul>
+<li><strong>Numeric local labels</strong> (<code>1:</code>,
+<code>1b</code>, <code>1f</code>): <code>1b</code> branches backward to
+the nearest preceding <code>1:</code>; <code>1f</code> branches forward
+to the nearest following <code>1:</code>.</li>
+<li><strong>Dot-scoped local labels</strong> (<code>.name:</code>):
+Repeated <code>.name:</code> labels in a file are scoped to their
+enclosing non-dot label, while unique <code>.name:</code> labels remain
+accessible file-wide.</li>
+</ul></li>
+</ul>
+<hr />
+<h1 id="limitations-memory-protection">9. Limitations &amp; Memory
 Protection</h1>
 <ul>
 <li><strong>No Self-Modifying Code</strong>: Reading or writing

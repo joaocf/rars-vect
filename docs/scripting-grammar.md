@@ -12,7 +12,14 @@ This document specifies the lexical rules, EBNF grammar, expression syntax, and 
   - Command names, aliases, `print` format specifiers, and `break` keywords (`if`, `count`) are **case-insensitive**.
   - Register names (`t0`, `$t0`, `pc`, `f0`, `vlenb`, etc.) are **case-insensitive**.
   - File paths, string literals, and assembly symbol labels are **case-sensitive**.
-- **Integer literals**: Parsed via `rars.util.Binary.stringToInt` — supports signed decimal (`42`, `-1`), hexadecimal (`0x...`, `0X...`), and binary (`0b...`, `0B...`).
+- **Integer literals**:
+  - **Signed decimal**: `-?[0-9]+` (strictly 32-bit signed range `-2147483648` to `2147483647`).
+  - **Unsigned decimal**: `[0-9]+[uU]` (32-bit unsigned range `0` to `4294967295`; triggers unsigned comparison in `<`, `<=`, `>`, `>=` and unsigned formatting in `print`).
+  - **Hexadecimal**: `0x[0-9a-fA-F]+` / `0X...` (32-bit, or 64-bit IEEE-754 in `setreg`/`setmem64`/`print /f64`/`/fx64`).
+  - **Binary**: `0b[01]+` / `0B...`.
+- **Floating-point literals (IEEE-754)**:
+  - Single-precision (`binary32`): `[0-9]+\.[0-9]+[fF]?` (e.g. `1.5`, `-2.5f`, `1.0e-2`) or `f32bits(<float>)` / `fbits(<float>)`.
+  - Double-precision (`binary64`): `[0-9]+\.[0-9]+[dD]` or 9–16 hex digit `0x...` in `setreg`/`setmem64`/`print /f64`/`/fx64`.
 - **String literals**: `"..."` (used in `print` and optionally to quote file paths in `load` and `source`).
 
 ---
@@ -45,6 +52,8 @@ command         = help_cmd
                 | source_cmd
                 | set_cmd
                 | unset_cmd
+                | setreg_cmd
+                | setmem_cmd
                 | caps_cmd
                 | cap_cmd
                 | if_block
@@ -78,11 +87,13 @@ bt_cmd          = "bt" | "backtrace" ;
 frame_cmd       = "frame" [ WS int_lit ] ;
 
 print_cmd       = ( "print" | "p" ) [ "/" fmt_spec ] WS ( string_lit | val_expr ) ;
-fmt_spec        = "x" | "d" | "u" | "b" ;
+fmt_spec        = "x" | "d" | "u" | "b" | "f" | "f32" | "fx" | "fx32" | "f64" | "fx64" ;
 
 source_cmd      = "source" WS file_arg ;
 set_cmd         = "set" WS var_name ( WS "=" WS | WS ) ( string_lit | val_expr ) ;
 unset_cmd       = "unset" WS var_name ;
+setreg_cmd      = "setreg" WS reg_name WS ( val_expr | fp_lit ) ;
+setmem_cmd      = ( "setmem" | "setmem64" ) WS target WS ( val_expr | fp_lit ) ;
 caps_cmd        = "caps" ;
 cap_cmd         = "cap" WS ident ;
 

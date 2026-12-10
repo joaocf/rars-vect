@@ -29,21 +29,22 @@ Any menu item not appropriate in a given situation is disabled.</li>
     They are displayed outside the editing area.  If you use an external editor, RARS-VECT provides
     a convenience setting that will automatically assemble a file as soon as it is opened.  See
     the Settings menu.
-<li><b>Message Areas</b>: There are two tabbed message areas at the
+<li><b>Message Areas</b>: There are tabbed message areas at the
 bottom of the screen.  The <i>Run I/O</i> tab is used at runtime for 
 displaying console output and entering console input as program execution progresses.  
 You have the option of entering console input into a pop-up dialog then echoes to the message area.  
 The <i>RARS-VECT Messages</i> tab is used for other messages such as assembly or
 runtime errors and informational messages.  You can click on assembly error messages to
-select the corresponding line of code in the editor.
+select the corresponding line of code in the editor.  A <i>Trace</i> tab shows instruction execution traces when enabled, and an interactive <i>Script</i> console tab can be enabled via <i>Settings &rarr; Enable Scripting Console</i> (or CLI <tt>g script</tt>).
 <li><b>Registers</b>: Registers are displayed at all times, even
 when you are editing and not running a program.  While writing your program,
 this serves as a useful reference for register names and their conventional
-uses (hover mouse over the register name to see tool tips).  There are four
-register tabs: <i>Registers</i> (integer registers <code>x0</code> through <code>x31</code> plus <code>pc</code>),
+uses (hover mouse over the register name to see tool tips).  There are five
+tabs on the right-hand pane: <i>Registers</i> (integer registers <code>x0</code> through <code>x31</code> plus <code>pc</code>),
 <i>Floating Point</i> (<code>f0</code> through <code>f31</code>),
 <i>Control and Status</i> (CSRs including <code>vl</code>, <code>vtype</code>, <code>vlenb</code>, <code>vstart</code>, <code>vxsat</code>, <code>vxrm</code>, and <code>vcsr</code>),
-and <i>Vector</i> (<code>v0</code> through <code>v31</code> with selectable element width and display format).
+<i>Vector</i> (<code>v0</code> through <code>v31</code> with selectable element width and display format),
+and <i>Stack</i> (live call frames and stack memory relative to <code>sp</code>).
 The vector register length (<code>VLEN</code>) can be configured under <i>Settings &rarr; Vector VLEN</i>.
 
 <li><b>Assembly</b>: Select <i>Assemble</i> from the <i>Run</i> menu or the

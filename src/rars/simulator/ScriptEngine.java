@@ -662,10 +662,19 @@ public final class ScriptEngine {
                 }
                 Register r = RegisterFile.getRegister(lower);
                 if (r == null) r = ControlAndStatusRegisterFile.getRegister(lower);
-                if (r == null) r = FloatingPointRegisterFile.getRegister(lower);
                 if (r != null) {
                     int v = (int) r.getValueNoNotify();
                     emitOutput(r.getName() + " = " + Binary.intToHexString(v) + " (" + v + ")");
+                    return;
+                }
+                Register fr = FloatingPointRegisterFile.getRegister(lower);
+                if (fr != null) {
+                    long bits64 = fr.getValueNoNotify();
+                    int bits32 = (int) bits64;
+                    float f32 = Float.intBitsToFloat(bits32);
+                    double f64 = Double.longBitsToDouble(bits64);
+                    emitOutput(String.format("%s = 0x%016x (f32=%s, f64=%s)",
+                            fr.getName(), bits64, Float.toString(f32), Double.toString(f64)));
                     return;
                 }
                 VectorRegister vr = VectorRegisterFile.getRegister(lower);
@@ -713,40 +722,73 @@ public final class ScriptEngine {
         });
 
         registerCommand("print", new ScriptCommand() {
-            @Override public String getUsage() { return "print[/x|/d|/u|/b] <expr|\"text\">"; }
-            @Override public String getDescription() { return "Print a string literal, register, memory dereference, or expression."; }
+            @Override public String getUsage() { return "print[/x|/d|/u|/b|/f|/fx|/f64|/fx64] <expr|\"text\">"; }
+            @Override public String getDescription() { return "Print a string, register, memory dereference, or expression (incl. IEEE-754 float/hex)."; }
             @Override public void execute(String args, ScriptContext ctx) throws Exception {
                 String rest = args.trim();
-                char fmt = 'x';
+                String fmt = "";
                 if (rest.startsWith("/")) {
-                    if (rest.length() < 2) {
+                    int sp = -1;
+                    for (int i = 1; i < rest.length(); i++) {
+                        if (Character.isWhitespace(rest.charAt(i))) {
+                            sp = i;
+                            break;
+                        }
+                    }
+                    fmt = (sp < 0 ? rest.substring(1) : rest.substring(1, sp)).toLowerCase();
+                    if (fmt.isEmpty()) {
                         throw new IllegalArgumentException("Invalid format specifier in print");
                     }
-                    fmt = Character.toLowerCase(rest.charAt(1));
-                    int sp = rest.indexOf(' ');
                     rest = (sp < 0) ? "" : rest.substring(sp + 1).trim();
                 }
                 if (rest.isEmpty()) {
-                    throw new IllegalArgumentException("Usage: print[/x|/d|/u|/b] <expr|\"text\">");
+                    throw new IllegalArgumentException("Usage: print[/x|/d|/u|/b|/f|/fx|/f64|/fx64] <expr|\"text\">");
                 }
                 if (rest.startsWith("\"") && rest.endsWith("\"") && rest.length() >= 2) {
                     emitOutput(rest.substring(1, rest.length() - 1));
                     return;
                 }
-                int val = evalWithActiveMemory(rest);
+                if ("f64".equals(fmt) || "fx64".equals(fmt)) {
+                    long bits64 = evalFpBits64(rest);
+                    if ("fx64".equals(fmt)) {
+                        emitOutput(String.format("0x%016x", bits64));
+                    } else {
+                        emitOutput(Double.longBitsToDouble(bits64) + String.format(" (0x%016x)", bits64));
+                    }
+                    return;
+                }
+                BreakpointCondition.EvalResult res = evalResultWithActiveMemory(rest);
+                int val = res.value;
                 switch (fmt) {
-                    case 'd':
+                    case "d":
                         emitOutput(Integer.toString(val));
                         break;
-                    case 'u':
+                    case "u":
                         emitOutput(Integer.toUnsignedString(val));
                         break;
-                    case 'b':
+                    case "b":
                         emitOutput("0b" + Binary.intToBinaryString(val));
                         break;
-                    case 'x':
-                    default:
+                    case "f":
+                    case "f32":
+                        emitOutput(Float.intBitsToFloat(val) + " (" + Binary.intToHexString(val) + ")");
+                        break;
+                    case "fx":
+                    case "fx32":
+                        emitOutput(Binary.intToHexString(val));
+                        break;
+                    case "x":
                         emitOutput(Binary.intToHexString(val) + " (" + val + ")");
+                        break;
+                    default:
+                        if (!fmt.isEmpty()) {
+                            throw new IllegalArgumentException("Unknown print format '/" + fmt + "'");
+                        }
+                        if (res.unsigned) {
+                            emitOutput(Integer.toUnsignedString(val) + "u (" + Binary.intToHexString(val) + ")");
+                        } else {
+                            emitOutput(Binary.intToHexString(val) + " (" + val + ")");
+                        }
                         break;
                 }
             }
@@ -895,8 +937,10 @@ public final class ScriptEngine {
                 if (expandedRhs.startsWith("\"") && expandedRhs.endsWith("\"") && expandedRhs.length() >= 2) {
                     variables.put(name, stripQuotes(expandedRhs));
                 } else {
-                    int val = evalWithActiveMemory(expandedRhs);
-                    variables.put(name, Integer.toString(val));
+                    BreakpointCondition.EvalResult res = evalResultWithActiveMemory(expandedRhs);
+                    variables.put(name, res.unsigned
+                            ? (Integer.toUnsignedString(res.value) + "u")
+                            : Integer.toString(res.value));
                 }
             }
         });
@@ -947,6 +991,97 @@ public final class ScriptEngine {
             @Override public String getDescription() { return "Skip to the next iteration of the innermost while/foreach loop."; }
             @Override public void execute(String args, ScriptContext ctx) {
                 throw new ContinueLoopSignal();
+            }
+        });
+
+        registerCommand("setreg", new ScriptCommand() {
+            @Override public String getUsage() { return "setreg <reg> <expr|float|0xIEEE754>"; }
+            @Override public String getDescription() { return "Write an integer, CSR, or IEEE-754 floating-point register."; }
+            @Override public void execute(String args, ScriptContext ctx) throws Exception {
+                String rest = args.trim();
+                int sp = -1;
+                for (int i = 0; i < rest.length(); i++) {
+                    if (Character.isWhitespace(rest.charAt(i))) {
+                        sp = i;
+                        break;
+                    }
+                }
+                if (sp <= 0) {
+                    throw new IllegalArgumentException("Usage: setreg <reg> <expr|float|0xIEEE754>");
+                }
+                String regName = rest.substring(0, sp).trim();
+                String valExpr = rest.substring(sp + 1).trim();
+                String lower = (regName.startsWith("$") ? regName.substring(1) : regName).toLowerCase();
+                Register fr = FloatingPointRegisterFile.getRegister(lower);
+                if (fr != null) {
+                    boolean is64BitInput = isExplicit64BitFpLiteral(valExpr);
+                    if (is64BitInput) {
+                        long bits64 = evalFpBits64(valExpr);
+                        fr.setValue(bits64);
+                        emitOutput(String.format("%s = 0x%016x (f64=%s)", fr.getName(), bits64, Double.longBitsToDouble(bits64)));
+                    } else {
+                        int bits32 = evalWithActiveMemory(valExpr);
+                        long nanBoxed = 0xFFFFFFFF_00000000L | (bits32 & 0xFFFFFFFFL);
+                        fr.setValue(nanBoxed);
+                        emitOutput(String.format("%s = %s (f32=%s)", fr.getName(), Binary.intToHexString(bits32), Float.intBitsToFloat(bits32)));
+                    }
+                    return;
+                }
+                int val = evalWithActiveMemory(valExpr);
+                Register r = RegisterFile.getRegister(lower);
+                if (r == null) r = ControlAndStatusRegisterFile.getRegister(lower);
+                if (r == null) {
+                    throw new IllegalArgumentException("Unknown or read-only register: " + regName);
+                }
+                r.setValue(val);
+                emitOutput(r.getName() + " = " + Binary.intToHexString(val) + " (" + val + ")");
+            }
+        });
+
+        registerCommand("setmem", new ScriptCommand() {
+            @Override public String getUsage() { return "setmem <addr|label> <expr|float|0xIEEE754>"; }
+            @Override public String getDescription() { return "Write a 32-bit word (or IEEE-754 float bits) to memory."; }
+            @Override public void execute(String args, ScriptContext ctx) throws Exception {
+                String rest = args.trim();
+                int sp = -1;
+                for (int i = 0; i < rest.length(); i++) {
+                    if (Character.isWhitespace(rest.charAt(i))) {
+                        sp = i;
+                        break;
+                    }
+                }
+                if (sp <= 0) {
+                    throw new IllegalArgumentException("Usage: setmem <addr|label> <expr|float|0xIEEE754>");
+                }
+                int addr = resolveAddress(rest.substring(0, sp).trim());
+                int val = evalWithActiveMemory(rest.substring(sp + 1).trim());
+                activeMemory().setWord(addr, val);
+                emitOutput(Binary.intToHexString(addr) + " := " + Binary.intToHexString(val) + " (" + val + ")");
+            }
+        });
+
+        registerCommand("setmem64", new ScriptCommand() {
+            @Override public String getUsage() { return "setmem64 <addr|label> <double|0xIEEE754_64>"; }
+            @Override public String getDescription() { return "Write a 64-bit IEEE-754 doubleword to memory (little-endian)."; }
+            @Override public void execute(String args, ScriptContext ctx) throws Exception {
+                String rest = args.trim();
+                int sp = -1;
+                for (int i = 0; i < rest.length(); i++) {
+                    if (Character.isWhitespace(rest.charAt(i))) {
+                        sp = i;
+                        break;
+                    }
+                }
+                if (sp <= 0) {
+                    throw new IllegalArgumentException("Usage: setmem64 <addr|label> <double|0xIEEE754_64>");
+                }
+                int addr = resolveAddress(rest.substring(0, sp).trim());
+                long bits64 = evalFpBits64(rest.substring(sp + 1).trim());
+                Memory mem = activeMemory();
+                mem.setWord(addr, (int) bits64);
+                mem.setWord(addr + 4, (int) (bits64 >>> 32));
+                emitOutput(String.format("%s := 0x%016x (f64=%s)",
+                        Binary.intToHexString(addr), bits64, Double.longBitsToDouble(bits64)));
             }
         });
     }
@@ -1015,16 +1150,52 @@ public final class ScriptEngine {
         emitOutput(sb.toString());
     }
 
-    private int evalWithActiveMemory(String expr) throws AddressErrorException {
+    private BreakpointCondition.EvalResult evalResultWithActiveMemory(String expr) throws AddressErrorException {
         if (Globals.getGui() == null && headlessProgram != null) {
             Memory tmp = Memory.swapInstance(headlessProgram.getMemory());
             try {
-                return BreakpointCondition.evalValue(expr);
+                return BreakpointCondition.evalValueResult(expr);
             } finally {
                 Memory.swapInstance(tmp);
             }
         }
-        return BreakpointCondition.evalValue(expr);
+        return BreakpointCondition.evalValueResult(expr);
+    }
+
+    private int evalWithActiveMemory(String expr) throws AddressErrorException {
+        return evalResultWithActiveMemory(expr).value;
+    }
+
+    private static boolean isExplicit64BitFpLiteral(String expr) {
+        String s = expr.trim();
+        if (s.startsWith("0x") || s.startsWith("0X")) {
+            return s.length() > 10; // > 8 hex digits -> 64-bit
+        }
+        return (s.endsWith("d") || s.endsWith("D"))
+                && (s.indexOf('.') >= 0 || s.indexOf('e') >= 0 || s.indexOf('E') >= 0);
+    }
+
+    private long evalFpBits64(String expr) throws AddressErrorException {
+        String s = expr.trim();
+        String lower = (s.startsWith("$") ? s.substring(1) : s).toLowerCase();
+        Register fr = FloatingPointRegisterFile.getRegister(lower);
+        if (fr != null) {
+            return fr.getValueNoNotify();
+        }
+        if (s.startsWith("0x") || s.startsWith("0X")) {
+            return Binary.stringToLong(s);
+        }
+        if ((s.endsWith("d") || s.endsWith("D"))
+                && (s.indexOf('.') >= 0 || s.indexOf('e') >= 0 || s.indexOf('E') >= 0)) {
+            return Double.doubleToRawLongBits(Double.parseDouble(s.substring(0, s.length() - 1)));
+        }
+        if ((s.indexOf('.') >= 0 || s.indexOf('e') >= 0 || s.indexOf('E') >= 0)
+                && !s.endsWith("f") && !s.endsWith("F")
+                && (Character.isDigit(s.charAt(0)) || s.charAt(0) == '-' || s.charAt(0) == '.')) {
+            return Double.doubleToRawLongBits(Double.parseDouble(s));
+        }
+        int bits32 = evalWithActiveMemory(s);
+        return bits32 & 0xFFFFFFFFL;
     }
 
     private Memory activeMemory() {

@@ -21,9 +21,13 @@ It can also be used to continue simulation
 from a paused (step, breakpoint, pause) state.</li>
 
 <li>Breakpoints are easily set and reset using the check boxes next to each instruction displayed
-in the Text Segment window. You can temporarily suspend breakpoints
+in the Text Segment window. Right-clicking a breakpoint check box lets you configure a conditional
+expression on registers or memory (e.g. <tt>t0 == 5</tt>, <tt>mem[sp] != 0</tt>) and a hit count <tt>N</tt>
+so execution breaks only on every <tt>N</tt>-th matching hit. You can temporarily suspend breakpoints
 using Toggle Breakpoints in the Run menu or by clicking the "Bkpt" column header in the Text Segment
 window.  Repeat, to re-activate.</li>
+<li>Use the <i>Stack</i> tab in the right-hand pane to inspect live call frames and stack memory relative to <tt>sp</tt>,
+or enable the <i>Script</i> console (<i>Settings &rarr; Enable Scripting Console</i>) to automate debugging and inspect registers, memory, and stack frames interactively.</li>
 
 <li>When running in the <i>Go</i> mode, you can select the simulation
 speed using the Run Speed slider.  Available speeds range

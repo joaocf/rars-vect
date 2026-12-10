@@ -18,11 +18,13 @@ RARS-VECT 1.3 -- RISC-V Assembler and Runtime Simulator (RVV 1.0)
   - **Assembly Listing**: Generate a formatted listing of assembled code, global/local symbols, and initialized data via **File → Save Assembly Listing ...** or CLI `lst` (`java -jar rars-vect.jar nc lst <file>`).
   - **Execution Trace**: Bounded instruction execution log (**Settings → Instruction Trace...** and **Trace** tab) with configurable max entries and an optional **Log only memory accesses** mode.
   - **Text Memory Protection**: Self-modifying code is disallowed; data reads/writes to `.text` raise a load/store access fault.
-  - **Debugging & Assembly**: Breakpoints, `ebreak`, forward/backward stepping (`BackStep`), side-by-side pseudo-instruction expansion, multifile assembly, `0b`/`0B` binary integer literals, and MARS/Spike-compatible syscalls.
+  - **Debugging, Stack & Assembly**: Unconditional and conditional breakpoints (with register/memory expressions and hit counts `N`), **Stack** tab showing live call frames and stack memory, `ebreak`, forward/backward stepping (`BackStep`), side-by-side pseudo-instruction expansion, multifile assembly, numeric (`1:`, `1f`, `1b`) and dot-scoped (`.name:`) local labels, `0b`/`0B` binary integer literals, and MARS/Spike-compatible syscalls.
+  - **Embedded Scripting Language**: Extensible scripting engine for automating program loading, assembly, breakpoints, stepping/running, stack-frame inspection, simulator capability queries, and register/memory read/write (including IEEE-754 floating-point hex). Disabled by default; enable via **Settings → Enable Scripting Console** or CLI `script` / `g script [file]`. Supports replayable session logs, conditionals (`if`/`elif`/`else`), and loops (`while`, `foreach ... in regs|fregs|vregs|csrs|frames`). See [docs/scripting-grammar.md](docs/scripting-grammar.md).
 
 ## Documentation & Examples
 
   - **User Guide**: [docs/user-guide.md](docs/user-guide.md) | [docs/user-guide.html](docs/user-guide.html) | [docs/user-guide.pdf](docs/user-guide.pdf)
+  - **Scripting Grammar**: [docs/scripting-grammar.md](docs/scripting-grammar.md)
   - **RVV Examples**: [examples/rvv/](examples/rvv/) (`vec_add.s`, `vec_saxpy.s`, `vec_dot_product.s`, `vec_masked_clamp.s`)
   - **Packed SIMD (`P`) Examples**: [examples/p/](examples/p/) (`p_byte_add_sat.s`, `p_dot_product.s`, `p_q15_filter.s`, `p_pair_simd.s`)
   - **In-App Help**: Accessible via **Help → Help...** inside the IDE.
@@ -40,8 +42,9 @@ To build and test from source:
 ```bash
 git clone https://github.com/joaocf/rars-vect --recursive
 cd rars-vect
-./build-jar.sh    # builds rars-vect.jar
-./test.sh         # runs assembly, binary, pseudo-op, text-access, and trace tests
+./build-jar.sh                 # builds rars-vect.jar
+./test.sh                      # runs assembly, binary, pseudo-op, text-access, and trace tests
+./test/run-scripting-tests.sh  # runs the dedicated scripting language test suite
 ```
 
 ## Copyright & License

@@ -73,6 +73,23 @@ public final class BreakpointCondition {
         symbolResolver = resolver;
     }
 
+    public static final class EvalResult {
+        public final int value;
+        public final boolean unsigned;
+        public EvalResult(int value, boolean unsigned) {
+            this.value = value;
+            this.unsigned = unsigned;
+        }
+    }
+
+    /**
+     * Evaluates a value expression and returns both the 32-bit value and whether it is unsigned.
+     */
+    public static EvalResult evalValueResult(String expr) throws AddressErrorException {
+        ValNode node = parseValue(expr);
+        return new EvalResult(node.eval(), node.isUnsigned());
+    }
+
     /**
      * Evaluates a value expression (register, mem[...], cap(...), or integer literal) against current simulator state.
      */
@@ -127,6 +144,7 @@ public final class BreakpointCondition {
 
     private interface ValNode {
         int eval() throws AddressErrorException;
+        default boolean isUnsigned() { return false; }
     }
 
     private static ExprNode parseOr(String s) {
@@ -188,6 +206,7 @@ public final class BreakpointCondition {
                 }
                 ValNode lhs = parseValue(lhsStr);
                 ValNode rhs = parseValue(rhsStr);
+                final boolean unsignedCmp = lhs.isUnsigned() || rhs.isUnsigned();
                 return () -> {
                     try {
                         int a = lhs.eval();
@@ -195,10 +214,10 @@ public final class BreakpointCondition {
                         switch (op) {
                             case "==": return a == b;
                             case "!=": return a != b;
-                            case "<":  return a < b;
-                            case "<=": return a <= b;
-                            case ">":  return a > b;
-                            case ">=": return a >= b;
+                            case "<":  return unsignedCmp ? Integer.compareUnsigned(a, b) < 0 : a < b;
+                            case "<=": return unsignedCmp ? Integer.compareUnsigned(a, b) <= 0 : a <= b;
+                            case ">":  return unsignedCmp ? Integer.compareUnsigned(a, b) > 0 : a > b;
+                            case ">=": return unsignedCmp ? Integer.compareUnsigned(a, b) >= 0 : a >= b;
                             case "<u": return Integer.compareUnsigned(a, b) < 0;
                             case "<=u": return Integer.compareUnsigned(a, b) <= 0;
                             case ">u": return Integer.compareUnsigned(a, b) > 0;
@@ -338,27 +357,80 @@ public final class BreakpointCondition {
         if (plus > 0) {
             ValNode left = parseAddrExpr(s.substring(0, plus));
             ValNode right = parseAddrExpr(s.substring(plus + 1));
-            return () -> left.eval() + right.eval();
+            return new ValNode() {
+                @Override public int eval() throws AddressErrorException { return left.eval() + right.eval(); }
+                @Override public boolean isUnsigned() { return left.isUnsigned() || right.isUnsigned(); }
+            };
         }
         int minus = findTopLevelAddSub(s, '-');
         if (minus > 0) {
             ValNode left = parseAddrExpr(s.substring(0, minus));
             ValNode right = parseAddrExpr(s.substring(minus + 1));
-            return () -> left.eval() - right.eval();
+            return new ValNode() {
+                @Override public int eval() throws AddressErrorException { return left.eval() - right.eval(); }
+                @Override public boolean isUnsigned() { return left.isUnsigned() || right.isUnsigned(); }
+            };
         }
         return parseAtom(s);
     }
 
     private static ValNode parseAtom(String s) {
-        // Numeric literal
-        try {
+        // Unsigned decimal literal: e.g. 10u, 3000000000u, 4294967295U
+        if (s.length() >= 2 && (s.endsWith("u") || s.endsWith("U")) && Character.isDigit(s.charAt(0))) {
+            String digits = s.substring(0, s.length() - 1);
+            boolean allDigits = true;
+            for (int i = 0; i < digits.length(); i++) {
+                if (!Character.isDigit(digits.charAt(i))) {
+                    allDigits = false;
+                    break;
+                }
+            }
+            if (allDigits) {
+                final int uval = Integer.parseUnsignedInt(digits);
+                return new ValNode() {
+                    @Override public int eval() { return uval; }
+                    @Override public boolean isUnsigned() { return true; }
+                };
+            }
+        }
+
+        // Hexadecimal (0x...) or binary (0b...) integer literal
+        if (s.startsWith("0x") || s.startsWith("0X") || s.startsWith("0b") || s.startsWith("0B")
+                || s.startsWith("-0x") || s.startsWith("-0X") || s.startsWith("-0b") || s.startsWith("-0B")) {
             final int lit = Binary.stringToInt(s);
             return () -> lit;
-        } catch (NumberFormatException ignored) {
+        }
+
+        // Signed decimal integer literal (strictly [-2147483648, 2147483647])
+        if (isSignedDecimalLiteral(s)) {
+            final int lit = Integer.parseInt(s);
+            return () -> lit;
+        }
+
+        // Floating-point literal (IEEE-754 binary32 bit representation): e.g. 1.5, -2.5f, 1.0e-2
+        if ((s.indexOf('.') >= 0 || s.indexOf('e') >= 0 || s.indexOf('E') >= 0)
+                && (Character.isDigit(s.charAt(0)) || s.charAt(0) == '-' || s.charAt(0) == '.')) {
+            try {
+                String num = (s.endsWith("f") || s.endsWith("F")) ? s.substring(0, s.length() - 1) : s;
+                final int bits = Float.floatToRawIntBits(Float.parseFloat(num));
+                return () -> bits;
+            } catch (NumberFormatException ignored) {
+            }
+        }
+
+        // Explicit float-to-IEEE754-bits helper: f32bits(1.5) / fbits(1.5)
+        String lowerRaw = s.toLowerCase();
+        if ((lowerRaw.startsWith("f32bits(") || lowerRaw.startsWith("fbits(")) && s.endsWith(")")) {
+            int lp = s.indexOf('(');
+            String inner = s.substring(lp + 1, s.length() - 1).trim();
+            if (inner.endsWith("f") || inner.endsWith("F")) {
+                inner = inner.substring(0, inner.length() - 1).trim();
+            }
+            final int bits = Float.floatToRawIntBits(Float.parseFloat(inner));
+            return () -> bits;
         }
 
         // Simulator capability query: cap(name)
-        String lowerRaw = s.toLowerCase();
         if (lowerRaw.startsWith("cap(") && s.endsWith(")")) {
             String capName = s.substring(4, s.length() - 1).trim();
             if (capabilityResolver == null) {
@@ -408,6 +480,22 @@ public final class BreakpointCondition {
             }
         }
         throw new IllegalArgumentException("Unknown register or invalid literal: '" + s + "'");
+    }
+
+    private static boolean isSignedDecimalLiteral(String s) {
+        if (s == null || s.isEmpty()) {
+            return false;
+        }
+        int start = (s.charAt(0) == '-') ? 1 : 0;
+        if (start >= s.length()) {
+            return false;
+        }
+        for (int i = start; i < s.length(); i++) {
+            if (!Character.isDigit(s.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String stripOuterParens(String s) {
