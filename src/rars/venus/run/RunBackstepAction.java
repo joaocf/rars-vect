@@ -85,6 +85,7 @@ public class RunBackstepAction extends GuiAction {
             executePane.getFloatingPointWindow().updateRegisters();
             executePane.getControlAndStatusWindow().updateRegisters();
             executePane.getVectorWindow().updateRegisters();
+            if (Globals.getGui() != null) { Globals.getGui().getRegistersPane().getStackWindow().updateStack(); }
             executePane.getDataSegmentWindow().updateValues();
             executePane.getTextSegmentWindow().highlightStepAtPC(); // Argument aded 25 June 2007
             FileStatus.set(FileStatus.RUNNABLE);

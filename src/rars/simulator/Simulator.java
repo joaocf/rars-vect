@@ -514,6 +514,7 @@ public class Simulator extends Observable {
                         } finally {
                             InstructionTrace.getInstance().setActive(false);
                         }
+                        CallStack.getInstance().onInstructionExecuted(pc, statement, instruction);
                         if (traceEnabled && !traceMemOnly && !traceCombined) {
                             InstructionTrace.getInstance().record(pc, statement);
                         }

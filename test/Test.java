@@ -170,6 +170,48 @@ public class Test {
                     System.out.println("Scripting replay test failed:\n" + String.join("\n", outputs));
                     System.exit(1);
                 }
+
+                // Verify stack inspection and stack frame scripting access
+                java.io.File stackAsm = java.io.File.createTempFile("rars_stack_", ".s");
+                stackAsm.deleteOnExit();
+                try (java.io.PrintWriter pw = new java.io.PrintWriter(stackAsm)) {
+                    pw.println(".text");
+                    pw.println(".globl main");
+                    pw.println("main:");
+                    pw.println("    li a0, 42");
+                    pw.println("    jal ra, helper");
+                    pw.println("    li a7, 93");
+                    pw.println("    ecall");
+                    pw.println("helper:");
+                    pw.println("    addi sp, sp, -8");
+                    pw.println("    sw ra, 4(sp)");
+                    pw.println("    sw a0, 0(sp)");
+                    pw.println("helper_body:");
+                    pw.println("    lw ra, 4(sp)");
+                    pw.println("    addi sp, sp, 8");
+                    pw.println("    ret");
+                }
+                outputs.clear();
+                engine.clearLog();
+                boolean stackOk = engine.executeLine("load \"" + stackAsm.getAbsolutePath() + "\"")
+                        && engine.executeLine("assemble")
+                        && engine.executeLine("break helper_body")
+                        && engine.executeLine("run")
+                        && engine.executeLine("bt")
+                        && engine.executeLine("stack 4")
+                        && engine.executeLine("frame 0")
+                        && engine.executeLine("if framedepth == 2 && frame[0].size == 8 && stack[0] == 42 && frame[0][0] == 42")
+                        && engine.executeLine("  print \"stack-expr-ok\"")
+                        && engine.executeLine("endif")
+                        && engine.executeLine("foreach f in frames")
+                        && engine.executeLine("  print/x frame[$f].pc")
+                        && engine.executeLine("endforeach");
+                String stackOut = String.join("\n", outputs);
+                if (!stackOk || !stackOut.contains("Call stack (depth=2)")
+                        || !stackOut.contains("helper") || !stackOut.contains("stack-expr-ok")) {
+                    System.out.println("Scripting stack test failed:\n" + stackOut);
+                    System.exit(1);
+                }
             } finally {
                 engine.removeListener(listener);
                 engine.clearLog();

@@ -246,6 +246,9 @@ public class RegisterFile {
     public static void resetRegisters() {
         instance.resetRegisters();
         initializeProgramCounter(Globals.getSettings().getBooleanSetting(Settings.Bool.START_AT_MAIN));// replaces "programCounter.resetValue()", DPS 3/3/09
+        rars.simulator.CallStack.getInstance().reset(
+                getProgramCounter(),
+                (int) instance.getRegisters()[STACK_POINTER_REGISTER].getValueNoNotify());
     }
 
     /**

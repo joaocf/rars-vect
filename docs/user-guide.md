@@ -216,14 +216,17 @@ The scripting console is **off by default** and can be activated from either the
 | `mem <addr\|label> [count]` | — | Display `count` 32-bit words starting at `addr` or `label` (default `1`). |
 | `mem8 <addr\|label> [count]` | — | Display `count` bytes starting at `addr` or `label` (default `1`). |
 | `mem16 <addr\|label> [count]` | — | Display `count` 16-bit halfwords starting at `addr` or `label` (default `1`). |
-| `print[/x\|/d\|/u\|/b] <expr\|"text">` | `p` | Print a quoted string literal or evaluate a register/memory/capability expression in hex (`/x`, default), signed decimal (`/d`), unsigned decimal (`/u`), or binary (`/b`). |
+| `bt` | `backtrace` | Display the current call stack backtrace (frame `#0` = innermost). |
+| `stack [count]` | — | Display call frames and `count` 32-bit stack words from `sp` (default `32`). |
+| `frame [k]` | — | Inspect call stack frame `k` (default `0`) and its stack words. |
+| `print[/x\|/d\|/u\|/b] <expr\|"text">` | `p` | Print a quoted string literal or evaluate an expression (including `stack[off]`, `frame[k].sp\|fp\|pc\|ra\|callsite\|size`, `frame[k][off]`, `framedepth`, `cap(name)`, `breakhits(target)`). |
 | `set <var> [=] <expr\|"text">` | — | Assign a script variable (interpolated as `$var` or `${var}`). |
 | `unset <var>` | — | Remove a script variable. |
 | `caps` | — | Display all simulator capabilities (`rv64`, `fp`, `p`, `rvv`, `vlen`, `elen`, `pseudo`, `smc`, `start_at_main`, `gui`, `assembled`). |
 | `cap <name>` | — | Query a single capability (`1`/`0`, or integer value for `vlen`/`elen`); also usable in expressions as `cap(name)`. |
 | `if <cond> ... [elif <cond> ...] [else ...] endif` | — | Conditional block execution (supports `&&`, `\|\|`, `!`, comparisons, and `cap(name)`). |
 | `while <cond> ... endwhile` | — | Loop while `<cond>` evaluates to true (`breakloop` / `continue` supported). |
-| `foreach <var> in <items> ... endforeach` | — | Iterate over `regs`, `fregs`, `vregs`, `csrs`, `allregs`, a numeric range `start..end`, or an explicit word list. |
+| `foreach <var> in <items> ... endforeach` | — | Iterate over `regs`, `fregs`, `vregs`, `csrs`, `allregs`, `frames`, a numeric range `start..end`, or an explicit word list. |
 | `breakloop` / `continue` | — | Exit or skip to the next iteration of the innermost `while`/`foreach` loop. |
 | `source <file>` | — | Load and execute commands from another script file (supports nested sourcing). |
 | `help [command]` | — | List all available commands or show usage for a specific command. |

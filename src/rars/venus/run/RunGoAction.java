@@ -144,6 +144,7 @@ public class RunGoAction extends GuiAction {
         executePane.getFloatingPointWindow().updateRegisters();
         executePane.getControlAndStatusWindow().updateRegisters();
         executePane.getVectorWindow().updateRegisters();
+        if (Globals.getGui() != null) { Globals.getGui().getRegistersPane().getStackWindow().updateStack(); }
         executePane.getDataSegmentWindow().updateValues();
         FileStatus.set(FileStatus.RUNNABLE);
         mainUI.setReset(false);
@@ -162,6 +163,7 @@ public class RunGoAction extends GuiAction {
         executePane.getFloatingPointWindow().updateRegisters();
         executePane.getControlAndStatusWindow().updateRegisters();
         executePane.getVectorWindow().updateRegisters();
+        if (Globals.getGui() != null) { Globals.getGui().getRegistersPane().getStackWindow().updateStack(); }
         executePane.getDataSegmentWindow().updateValues();
         FileStatus.set(FileStatus.TERMINATED);
         SystemIO.resetFiles(); // close any files opened in MIPS program

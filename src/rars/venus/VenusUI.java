@@ -11,6 +11,7 @@ import rars.venus.registers.ControlAndStatusWindow;
 import rars.venus.registers.FloatingPointWindow;
 import rars.venus.registers.RegistersPane;
 import rars.venus.registers.RegistersWindow;
+import rars.venus.registers.StackWindow;
 import rars.venus.registers.VectorWindow;
 import rars.venus.run.*;
 import rars.venus.settings.*;
@@ -78,6 +79,7 @@ public class VenusUI extends JFrame {
     private FloatingPointWindow fpTab;
     private ControlAndStatusWindow csrTab;
     private VectorWindow vecTab;
+    private StackWindow stackTab;
     private MessagesPane messagesPane;
     private JSplitPane splitter, horizonSplitter;
     JPanel north;
@@ -188,7 +190,8 @@ public class VenusUI extends JFrame {
         fpTab = new FloatingPointWindow();
         csrTab = new ControlAndStatusWindow();
         vecTab = new VectorWindow();
-        registersPane = new RegistersPane(mainUI, registersTab, fpTab, csrTab, vecTab);
+        stackTab = new StackWindow();
+        registersPane = new RegistersPane(mainUI, registersTab, fpTab, csrTab, vecTab, stackTab);
         registersPane.setPreferredSize(registersPanePreferredSize);
 
         //Insets defaultTabInsets = (Insets)UIManager.get("TabbedPane.tabInsets");
@@ -1261,10 +1264,12 @@ public class VenusUI extends JFrame {
 
     public void runScriptAssemble() {
         runAssembleAction.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "script"));
+        registersPane.getStackWindow().updateStack();
     }
 
     public void runScriptReset() {
         runResetAction.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "script"));
+        registersPane.getStackWindow().updateStack();
     }
 
     public void refreshAfterScriptRun(Simulator.Reason reason) {
@@ -1272,6 +1277,7 @@ public class VenusUI extends JFrame {
         registersPane.getFloatingPointWindow().updateRegisters();
         registersPane.getControlAndStatusWindow().updateRegisters();
         registersPane.getVectorWindow().updateRegisters();
+        registersPane.getStackWindow().updateStack();
         mainPane.getExecutePane().getDataSegmentWindow().updateValues();
         mainPane.getExecutePane().getTextSegmentWindow().highlightStepAtPC();
         if (reason == Simulator.Reason.BREAKPOINT || reason == Simulator.Reason.PAUSE || reason == Simulator.Reason.MAX_STEPS) {

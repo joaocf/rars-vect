@@ -101,6 +101,7 @@ public class RunStepAction extends GuiAction {
         executePane.getFloatingPointWindow().updateRegisters();
         executePane.getControlAndStatusWindow().updateRegisters();
         executePane.getVectorWindow().updateRegisters();
+        if (Globals.getGui() != null) { Globals.getGui().getRegistersPane().getStackWindow().updateStack(); }
         executePane.getDataSegmentWindow().updateValues();
         if (!done) {
             executePane.getTextSegmentWindow().highlightStepAtPC();

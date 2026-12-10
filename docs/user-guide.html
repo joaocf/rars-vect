@@ -840,25 +840,44 @@ integer registers (<code>all</code> or omitted).</td>
 <code>addr</code> or <code>label</code> (default <code>1</code>).</td>
 </tr>
 <tr class="even">
-<td><code>print[/x\|/d\|/u\|/b] &lt;expr\|&quot;text&quot;&gt;</code></td>
-<td><code>p</code></td>
-<td>Print a quoted string literal or evaluate a
-register/memory/capability expression in hex (<code>/x</code>, default),
-signed decimal (<code>/d</code>), unsigned decimal (<code>/u</code>), or
-binary (<code>/b</code>).</td>
+<td><code>bt</code></td>
+<td><code>backtrace</code></td>
+<td>Display the current call stack backtrace (frame <code>#0</code> =
+innermost).</td>
 </tr>
 <tr class="odd">
+<td><code>stack [count]</code></td>
+<td>—</td>
+<td>Display call frames and <code>count</code> 32-bit stack words from
+<code>sp</code> (default <code>32</code>).</td>
+</tr>
+<tr class="even">
+<td><code>frame [k]</code></td>
+<td>—</td>
+<td>Inspect call stack frame <code>k</code> (default <code>0</code>) and
+its stack words.</td>
+</tr>
+<tr class="odd">
+<td><code>print[/x\|/d\|/u\|/b] &lt;expr\|&quot;text&quot;&gt;</code></td>
+<td><code>p</code></td>
+<td>Print a quoted string literal or evaluate an expression (including
+<code>stack[off]</code>,
+<code>frame[k].sp\|fp\|pc\|ra\|callsite\|size</code>,
+<code>frame[k][off]</code>, <code>framedepth</code>,
+<code>cap(name)</code>, <code>breakhits(target)</code>).</td>
+</tr>
+<tr class="even">
 <td><code>set &lt;var&gt; [=] &lt;expr\|&quot;text&quot;&gt;</code></td>
 <td>—</td>
 <td>Assign a script variable (interpolated as <code>$var</code> or
 <code>${var}</code>).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>unset &lt;var&gt;</code></td>
 <td>—</td>
 <td>Remove a script variable.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>caps</code></td>
 <td>—</td>
 <td>Display all simulator capabilities (<code>rv64</code>,
@@ -867,46 +886,47 @@ binary (<code>/b</code>).</td>
 <code>start_at_main</code>, <code>gui</code>,
 <code>assembled</code>).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>cap &lt;name&gt;</code></td>
 <td>—</td>
 <td>Query a single capability (<code>1</code>/<code>0</code>, or integer
 value for <code>vlen</code>/<code>elen</code>); also usable in
 expressions as <code>cap(name)</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>if &lt;cond&gt; ... [elif &lt;cond&gt; ...] [else ...] endif</code></td>
 <td>—</td>
 <td>Conditional block execution (supports <code>&amp;&amp;</code>,
 <code>\|\|</code>, <code>!</code>, comparisons, and
 <code>cap(name)</code>).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>while &lt;cond&gt; ... endwhile</code></td>
 <td>—</td>
 <td>Loop while <code>&lt;cond&gt;</code> evaluates to true
 (<code>breakloop</code> / <code>continue</code> supported).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>foreach &lt;var&gt; in &lt;items&gt; ... endforeach</code></td>
 <td>—</td>
 <td>Iterate over <code>regs</code>, <code>fregs</code>,
-<code>vregs</code>, <code>csrs</code>, <code>allregs</code>, a numeric
-range <code>start..end</code>, or an explicit word list.</td>
+<code>vregs</code>, <code>csrs</code>, <code>allregs</code>,
+<code>frames</code>, a numeric range <code>start..end</code>, or an
+explicit word list.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>breakloop</code> / <code>continue</code></td>
 <td>—</td>
 <td>Exit or skip to the next iteration of the innermost
 <code>while</code>/<code>foreach</code> loop.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>source &lt;file&gt;</code></td>
 <td>—</td>
 <td>Load and execute commands from another script file (supports nested
 sourcing).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>help [command]</code></td>
 <td>—</td>
 <td>List all available commands or show usage for a specific

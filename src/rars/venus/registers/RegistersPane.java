@@ -45,6 +45,7 @@ public class RegistersPane extends JTabbedPane {
     private FloatingPointWindow fpTab;
     private ControlAndStatusWindow csrTab;
     private VectorWindow vecTab;
+    private StackWindow stackTab;
 
     private VenusUI mainUI;
 
@@ -53,7 +54,7 @@ public class RegistersPane extends JTabbedPane {
      **/
 
     public RegistersPane(VenusUI appFrame, RegistersWindow regs, FloatingPointWindow cop1,
-                         ControlAndStatusWindow cop0, VectorWindow vec) {
+                         ControlAndStatusWindow cop0, VectorWindow vec, StackWindow stack) {
         super();
         this.mainUI = appFrame;
 
@@ -61,21 +62,25 @@ public class RegistersPane extends JTabbedPane {
         fpTab = cop1;
         csrTab = cop0;
         vecTab = vec;
+        stackTab = stack;
         regsTab.setVisible(true);
         fpTab.setVisible(true);
         csrTab.setVisible(true);
         vecTab.setVisible(true);
+        stackTab.setVisible(true);
 
         this.addTab("Registers", regsTab);
         this.addTab("Floating Point", fpTab);
         this.addTab("Control and Status", csrTab);
         this.addTab("Vector", vecTab);
+        this.addTab("Stack", stackTab);
         this.setForeground(Color.black);
 
         this.setToolTipTextAt(0, "CPU registers");
         this.setToolTipTextAt(1, "Floating point unit registers");
         this.setToolTipTextAt(2, "Control and Status registers");
         this.setToolTipTextAt(3, "Vector unit registers (v0-v31)");
+        this.setToolTipTextAt(4, "Call stack frames and stack memory");
     }
 
     /**
@@ -107,5 +112,9 @@ public class RegistersPane extends JTabbedPane {
 
     public VectorWindow getVectorWindow() {
         return vecTab;
+    }
+
+    public StackWindow getStackWindow() {
+        return stackTab;
     }
 }

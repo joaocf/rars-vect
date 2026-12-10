@@ -127,11 +127,16 @@ public final class ScriptEngine {
     private ScriptEngine() {
         BreakpointCondition.setCapabilityResolver(this::queryCapability);
         BreakpointCondition.setBreakpointHitsResolver(this::queryBreakpointHits);
+        BreakpointCondition.setSymbolResolver(this::lookupSymbolAddress);
         registerBuiltins();
     }
 
     public static ScriptEngine getInstance() {
         return INSTANCE;
+    }
+
+    Program getHeadlessProgram() {
+        return headlessProgram;
     }
 
     public void registerCommand(String name, ScriptCommand cmd) {
@@ -761,6 +766,100 @@ public final class ScriptEngine {
             }
         });
 
+        ScriptCommand btCmd = new ScriptCommand() {
+            @Override public String getUsage() { return "bt"; }
+            @Override public String getDescription() { return "Display the current call stack backtrace."; }
+            @Override public void execute(String args, ScriptContext ctx) {
+                CallStack cs = CallStack.getInstance();
+                List<CallStack.Frame> frames = cs.getFramesTopDown();
+                StringBuilder sb = new StringBuilder("Call stack (depth=" + frames.size() + "):");
+                for (int k = 0; k < frames.size(); k++) {
+                    CallStack.Frame f = frames.get(k);
+                    sb.append('\n').append(String.format("  #%d: %s (entry=%s, ra=%s, sp=%s, size=%d B)",
+                            k, f.getFunctionName(),
+                            Binary.intToHexString(f.getEntryPC()),
+                            f.getReturnPC() == 0 ? "-" : Binary.intToHexString(f.getReturnPC()),
+                            Binary.intToHexString(f.getSpAtEntry()),
+                            cs.getFrameSize(k)));
+                }
+                emitOutput(sb.toString());
+            }
+        };
+        registerCommand("bt", btCmd);
+        registerCommand("backtrace", btCmd);
+
+        registerCommand("frame", new ScriptCommand() {
+            @Override public String getUsage() { return "frame [k]"; }
+            @Override public String getDescription() { return "Inspect call stack frame k (default 0 = innermost) and its stack words."; }
+            @Override public void execute(String args, ScriptContext ctx) throws Exception {
+                int k = args.isEmpty() ? 0 : Binary.stringToInt(args.trim());
+                CallStack cs = CallStack.getInstance();
+                CallStack.Frame f = cs.getFrame(k);
+                int low = cs.getFrameSpLow(k);
+                int high = f.getSpAtEntry();
+                int size = cs.getFrameSize(k);
+                StringBuilder sb = new StringBuilder();
+                sb.append(String.format("Frame #%d: %s  entry=%s  callsite=%s  ra=%s  sp=%s..%s (%d B)  fp=%s",
+                        k, f.getFunctionName(),
+                        Binary.intToHexString(f.getEntryPC()),
+                        f.getCallSitePC() == 0 ? "-" : Binary.intToHexString(f.getCallSitePC()),
+                        f.getReturnPC() == 0 ? "-" : Binary.intToHexString(f.getReturnPC()),
+                        Binary.intToHexString(low), Binary.intToHexString(high), size,
+                        Binary.intToHexString(f.getFpAtEntry())));
+                Memory mem = activeMemory();
+                int words = Math.min(size / 4, 32);
+                for (int i = 0; i < words; i++) {
+                    int addr = (low & ~3) + i * 4;
+                    int val = mem.getWordNoNotify(addr);
+                    sb.append('\n').append(String.format("  %s (+0x%02x): %s (%d)",
+                            Binary.intToHexString(addr), i * 4, Binary.intToHexString(val), val));
+                }
+                emitOutput(sb.toString());
+            }
+        });
+
+        registerCommand("stack", new ScriptCommand() {
+            @Override public String getUsage() { return "stack [count]"; }
+            @Override public String getDescription() { return "Display call frames and count 32-bit stack words from sp (default up to 32)."; }
+            @Override public void execute(String args, ScriptContext ctx) throws Exception {
+                CallStack cs = CallStack.getInstance();
+                List<CallStack.Frame> frames = cs.getFramesTopDown();
+                int sp = (int) RegisterFile.getRegisters()[RegisterFile.STACK_POINTER_REGISTER].getValueNoNotify();
+                int maxWords = args.isEmpty() ? 32 : Binary.stringToInt(args.trim());
+                if (maxWords < 1) {
+                    throw new IllegalArgumentException("Word count must be >= 1");
+                }
+                Map<Integer, String> marks = new HashMap<>();
+                StringBuilder sb = new StringBuilder("Call frames:");
+                for (int k = 0; k < frames.size(); k++) {
+                    CallStack.Frame f = frames.get(k);
+                    sb.append('\n').append(String.format("  #%d: %s (sp=%s, size=%d B)",
+                            k, f.getFunctionName(), Binary.intToHexString(f.getSpAtEntry()), cs.getFrameSize(k)));
+                    marks.merge(f.getSpAtEntry(), "#" + k + " base", (a, b) -> a + ", " + b);
+                }
+                sb.append("\nStack memory (sp=").append(Binary.intToHexString(sp)).append("):");
+                Memory mem = activeMemory();
+                int alignedSp = sp & ~3;
+                for (int i = 0; i < maxWords; i++) {
+                    int addr = alignedSp + i * 4;
+                    try {
+                        int val = mem.getWordNoNotify(addr);
+                        String mark = marks.get(addr);
+                        String note = (i == 0 ? "<- sp" : "");
+                        if (mark != null) {
+                            note = note.isEmpty() ? mark : note + "; " + mark;
+                        }
+                        sb.append('\n').append(String.format("  %s (+0x%02x): %s (%d)%s",
+                                Binary.intToHexString(addr), i * 4, Binary.intToHexString(val), val,
+                                note.isEmpty() ? "" : "  " + note));
+                    } catch (AddressErrorException e) {
+                        break;
+                    }
+                }
+                emitOutput(sb.toString());
+            }
+        });
+
         registerCommand("set", new ScriptCommand() {
             @Override public String getUsage() { return "set <var> [=] <expr|\"text\">"; }
             @Override public String getDescription() { return "Assign a variable to an evaluated integer expression or string."; }
@@ -935,11 +1034,7 @@ public final class ScriptEngine {
         return Globals.memory;
     }
 
-    private int resolveAddress(String target) {
-        try {
-            return Binary.stringToInt(target);
-        } catch (NumberFormatException ignored) {
-        }
+    private Integer lookupSymbolAddress(String target) {
         int symAddr = Globals.symbolTable.getAddressLocalOrGlobal(target);
         if (symAddr != rars.assembler.SymbolTable.NOT_FOUND) {
             return symAddr;
@@ -957,6 +1052,18 @@ public final class ScriptEngine {
                     return symAddr;
                 }
             }
+        }
+        return null;
+    }
+
+    private int resolveAddress(String target) {
+        try {
+            return Binary.stringToInt(target);
+        } catch (NumberFormatException ignored) {
+        }
+        Integer symAddr = lookupSymbolAddress(target);
+        if (symAddr != null) {
+            return symAddr;
         }
         try {
             return evalWithActiveMemory(target);
@@ -1191,6 +1298,11 @@ public final class ScriptEngine {
         }
         if ("csrs".equals(lower)) {
             for (Register r : ControlAndStatusRegisterFile.getRegisters()) items.add(r.getName());
+            return items;
+        }
+        if ("frames".equals(lower)) {
+            int depth = CallStack.getInstance().getDepth();
+            for (int k = 0; k < depth; k++) items.add(Integer.toString(k));
             return items;
         }
         if ("allregs".equals(lower)) {

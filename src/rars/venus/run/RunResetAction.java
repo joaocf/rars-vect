@@ -94,6 +94,7 @@ public class RunResetAction extends GuiAction {
         executePane.getControlAndStatusWindow().updateRegisters();
         executePane.getVectorWindow().clearHighlighting();
         executePane.getVectorWindow().updateRegisters();
+        if (Globals.getGui() != null) { Globals.getGui().getRegistersPane().getStackWindow().updateStack(); }
         executePane.getDataSegmentWindow().highlightCellForAddress(Memory.dataBaseAddress);
         executePane.getDataSegmentWindow().clearHighlighting();
         executePane.getTextSegmentWindow().resetModifiedSourceCode();

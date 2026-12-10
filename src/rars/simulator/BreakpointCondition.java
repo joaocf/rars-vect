@@ -59,6 +59,7 @@ public final class BreakpointCondition {
 
     private static java.util.function.ToIntFunction<String> capabilityResolver;
     private static java.util.function.ToIntFunction<String> breakpointHitsResolver;
+    private static java.util.function.Function<String, Integer> symbolResolver;
 
     public static void setCapabilityResolver(java.util.function.ToIntFunction<String> resolver) {
         capabilityResolver = resolver;
@@ -66,6 +67,10 @@ public final class BreakpointCondition {
 
     public static void setBreakpointHitsResolver(java.util.function.ToIntFunction<String> resolver) {
         breakpointHitsResolver = resolver;
+    }
+
+    public static void setSymbolResolver(java.util.function.Function<String, Integer> resolver) {
+        symbolResolver = resolver;
     }
 
     /**
@@ -237,44 +242,91 @@ public final class BreakpointCondition {
             if (lb > 0 && rb == s.length() - 1) {
                 String prefix = lower.substring(3, lb).trim();
                 ValNode addrNode = parseAddrExpr(s.substring(lb + 1, rb));
-                switch (prefix) {
-                    case "":
-                    case "32":
-                        return () -> Globals.memory.getWordNoNotify(addrNode.eval());
-                    case "8":
-                        return () -> {
-                            int a = addrNode.eval();
-                            return (byte) ((Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFF);
-                        };
-                    case "8u":
-                        return () -> {
-                            int a = addrNode.eval();
-                            return (Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFF;
-                        };
-                    case "16":
-                        return () -> {
-                            int a = addrNode.eval();
-                            if ((a & 3) <= 2) {
-                                return (short) ((Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFFFF);
-                            }
-                            return (short) Globals.memory.getHalf(a);
-                        };
-                    case "16u":
-                        return () -> {
-                            int a = addrNode.eval();
-                            if ((a & 3) <= 2) {
-                                return (Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFFFF;
-                            }
-                            return Globals.memory.getHalf(a) & 0xFFFF;
-                        };
-                    default:
-                        throw new IllegalArgumentException("Unknown memory width 'mem" + prefix + "'");
+                return readMemoryWithWidth("mem" + prefix, prefix, addrNode);
+            }
+        }
+        if (lower.startsWith("stack")) {
+            int lb = s.indexOf('[');
+            int rb = s.lastIndexOf(']');
+            if (lb > 0 && rb == s.length() - 1) {
+                String prefix = lower.substring(5, lb).trim();
+                ValNode offsetNode = parseAddrExpr(s.substring(lb + 1, rb));
+                ValNode addrNode = () -> (int) RegisterFile.getRegisters()[RegisterFile.STACK_POINTER_REGISTER].getValueNoNotify() + offsetNode.eval();
+                return readMemoryWithWidth("stack" + prefix, prefix, addrNode);
+            }
+        }
+        if (lower.startsWith("frame[")) {
+            int rb = s.indexOf(']', 6);
+            if (rb > 6) {
+                ValNode idxNode = parseAddrExpr(s.substring(6, rb));
+                String tail = s.substring(rb + 1).trim();
+                if (tail.startsWith(".")) {
+                    String field = tail.substring(1).trim().toLowerCase();
+                    return () -> evalFrameField(idxNode.eval(), field);
+                }
+                if (tail.startsWith("[") && tail.endsWith("]")) {
+                    ValNode offsetNode = parseAddrExpr(tail.substring(1, tail.length() - 1));
+                    return () -> {
+                        int k = idxNode.eval();
+                        int base = CallStack.getInstance().getFrameSpLow(k);
+                        return Globals.memory.getWordNoNotify(base + offsetNode.eval());
+                    };
                 }
             }
         }
 
         // Address / arithmetic expression (literal, register, or reg +/- offset)
         return parseAddrExpr(s);
+    }
+
+    private static ValNode readMemoryWithWidth(String label, String prefix, ValNode addrNode) {
+        switch (prefix) {
+            case "":
+            case "32":
+                return () -> Globals.memory.getWordNoNotify(addrNode.eval());
+            case "8":
+                return () -> {
+                    int a = addrNode.eval();
+                    return (byte) ((Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFF);
+                };
+            case "8u":
+                return () -> {
+                    int a = addrNode.eval();
+                    return (Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFF;
+                };
+            case "16":
+                return () -> {
+                    int a = addrNode.eval();
+                    if ((a & 3) <= 2) {
+                        return (short) ((Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFFFF);
+                    }
+                    return (short) Globals.memory.getHalf(a);
+                };
+            case "16u":
+                return () -> {
+                    int a = addrNode.eval();
+                    if ((a & 3) <= 2) {
+                        return (Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFFFF;
+                    }
+                    return Globals.memory.getHalf(a) & 0xFFFF;
+                };
+            default:
+                throw new IllegalArgumentException("Unknown memory width '" + label + "'");
+        }
+    }
+
+    private static int evalFrameField(int k, String field) {
+        CallStack cs = CallStack.getInstance();
+        CallStack.Frame f = cs.getFrame(k);
+        switch (field) {
+            case "sp": return f.getSpAtEntry();
+            case "fp": return f.getFpAtEntry();
+            case "pc": return f.getEntryPC();
+            case "ra": return f.getReturnPC();
+            case "callsite": return f.getCallSitePC();
+            case "size": return cs.getFrameSize(k);
+            default: throw new IllegalArgumentException("Unknown frame field: '" + field + "'");
+        }
     }
 
     private static ValNode parseAddrExpr(String raw) {
@@ -316,6 +368,11 @@ public final class BreakpointCondition {
             return () -> capVal;
         }
 
+        // Stack frame depth query
+        if ("framedepth".equals(lowerRaw)) {
+            return () -> CallStack.getInstance().getDepth();
+        }
+
         // Breakpoint current hit count query: breakhits(addr|label)
         if (lowerRaw.startsWith("breakhits(") && s.endsWith(")")) {
             String target = s.substring(10, s.length() - 1).trim();
@@ -342,6 +399,13 @@ public final class BreakpointCondition {
         Register fpr = FloatingPointRegisterFile.getRegister(lower);
         if (fpr != null) {
             return () -> (int) fpr.getValueNoNotify();
+        }
+        if (symbolResolver != null) {
+            Integer symAddr = symbolResolver.apply(s);
+            if (symAddr != null) {
+                final int resolved = symAddr;
+                return () -> resolved;
+            }
         }
         throw new IllegalArgumentException("Unknown register or invalid literal: '" + s + "'");
     }

@@ -38,6 +38,9 @@ command         = help_cmd
                 | reset_cmd
                 | reg_cmd
                 | mem_cmd
+                | stack_cmd
+                | bt_cmd
+                | frame_cmd
                 | print_cmd
                 | source_cmd
                 | set_cmd
@@ -70,6 +73,9 @@ reset_cmd       = "reset" ;
 
 reg_cmd         = "reg" [ WS ( "all" | reg_name ) ] ;
 mem_cmd         = ( "mem" | "mem8" | "mem16" ) WS target [ WS int_lit ] ;
+stack_cmd       = "stack" [ WS int_lit ] ;
+bt_cmd          = "bt" | "backtrace" ;
+frame_cmd       = "frame" [ WS int_lit ] ;
 
 print_cmd       = ( "print" | "p" ) [ "/" fmt_spec ] WS ( string_lit | val_expr ) ;
 fmt_spec        = "x" | "d" | "u" | "b" ;
@@ -86,7 +92,7 @@ if_block        = "if" WS bool_expr NEWLINE block_body
                   "endif" ;
 while_block     = "while" WS bool_expr NEWLINE block_body "endwhile" ;
 foreach_block   = "foreach" WS var_name WS "in" WS foreach_spec NEWLINE block_body "endforeach" ;
-foreach_spec    = "regs" | "xregs" | "fregs" | "vregs" | "csrs" | "allregs"
+foreach_spec    = "regs" | "xregs" | "fregs" | "vregs" | "csrs" | "allregs" | "frames"
                 | int_lit ".." int_lit
                 | item_token { WS item_token } ;
 block_body      = { line NEWLINE } ;
@@ -135,6 +141,9 @@ cmp_op          = "==" | "!=" | "<" | "<=" | ">" | ">="
 val_expr        = "(" val_expr ")"
                 | cap_expr
                 | breakhits_expr
+                | "framedepth"
+                | frame_expr
+                | stack_deref
                 | mem_deref
                 | reg_name
                 | label_ident
@@ -142,6 +151,10 @@ val_expr        = "(" val_expr ")"
 
 cap_expr        = "cap" "(" ident ")" ;
 breakhits_expr  = "breakhits" "(" target ")" ;
+frame_expr      = "frame" "[" addr_expr "]" ( "." frame_field | "[" addr_expr "]" ) ;
+frame_field     = "sp" | "fp" | "pc" | "ra" | "callsite" | "size" ;
+stack_deref     = stack_kw "[" addr_expr "]" ;
+stack_kw        = "stack" | "stack32" | "stack8" | "stack8u" | "stack16" | "stack16u" ;
 
 mem_deref       = mem_kw "[" addr_expr "]"
                 | "*(" addr_expr ")" ;
