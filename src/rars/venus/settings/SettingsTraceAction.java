@@ -24,32 +24,58 @@ public class SettingsTraceAction extends GuiAction {
 
         JCheckBox enableBox = new JCheckBox("Enable instruction execution trace",
                 settings.getBooleanSetting(Settings.Bool.TRACE_ENABLED));
-        JCheckBox memOnlyBox = new JCheckBox("Log only memory accesses",
-                settings.getBooleanSetting(Settings.Bool.TRACE_MEMORY_ONLY));
+        boolean initCombined = settings.getBooleanSetting(Settings.Bool.TRACE_ID_COMBINED);
+        boolean initMemOnly = !initCombined && settings.getBooleanSetting(Settings.Bool.TRACE_MEMORY_ONLY);
+        JRadioButton instrOnlyRadio = new JRadioButton("Instructions only", !initCombined && !initMemOnly);
+        JRadioButton memOnlyRadio = new JRadioButton("Memory accesses only", initMemOnly);
+        JRadioButton combinedRadio = new JRadioButton("Instructions + Data (I+D for cache-sim)", initCombined);
+        ButtonGroup modeGroup = new ButtonGroup();
+        modeGroup.add(instrOnlyRadio);
+        modeGroup.add(memOnlyRadio);
+        modeGroup.add(combinedRadio);
+
         JSpinner maxLinesSpinner = new JSpinner(
                 new SpinnerNumberModel(settings.getTraceMaxLines(), 1, 1_000_000, 100));
-        memOnlyBox.setEnabled(enableBox.isSelected());
-        maxLinesSpinner.setEnabled(enableBox.isSelected());
+        boolean initEnabled = enableBox.isSelected();
+        instrOnlyRadio.setEnabled(initEnabled);
+        memOnlyRadio.setEnabled(initEnabled);
+        combinedRadio.setEnabled(initEnabled);
+        maxLinesSpinner.setEnabled(initEnabled);
         enableBox.addActionListener(ev -> {
             boolean on = enableBox.isSelected();
-            memOnlyBox.setEnabled(on);
+            instrOnlyRadio.setEnabled(on);
+            memOnlyRadio.setEnabled(on);
+            combinedRadio.setEnabled(on);
             maxLinesSpinner.setEnabled(on);
         });
 
-        JPanel form = new JPanel(new GridLayout(3, 2, 8, 8));
+        JPanel form = new JPanel();
+        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.setBorder(new EmptyBorder(12, 12, 8, 12));
+        enableBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         form.add(enableBox);
-        form.add(new JLabel());
-        form.add(memOnlyBox);
-        form.add(new JLabel());
-        form.add(new JLabel("Maximum trace entries:"));
-        form.add(maxLinesSpinner);
+        form.add(Box.createVerticalStrut(6));
+
+        JPanel modePanel = new JPanel(new GridLayout(3, 1, 4, 4));
+        modePanel.setBorder(new EmptyBorder(0, 18, 6, 0));
+        modePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        modePanel.add(instrOnlyRadio);
+        modePanel.add(memOnlyRadio);
+        modePanel.add(combinedRadio);
+        form.add(modePanel);
+
+        JPanel maxRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        maxRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        maxRow.add(new JLabel("Maximum trace entries:"));
+        maxRow.add(maxLinesSpinner);
+        form.add(maxRow);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 8));
         JButton okBtn = new JButton("OK");
         okBtn.addActionListener(ev -> {
             settings.setBooleanSetting(Settings.Bool.TRACE_ENABLED, enableBox.isSelected());
-            settings.setBooleanSetting(Settings.Bool.TRACE_MEMORY_ONLY, memOnlyBox.isSelected());
+            settings.setBooleanSetting(Settings.Bool.TRACE_MEMORY_ONLY, memOnlyRadio.isSelected());
+            settings.setBooleanSetting(Settings.Bool.TRACE_ID_COMBINED, combinedRadio.isSelected());
             settings.setTraceMaxLines(((Number) maxLinesSpinner.getValue()).intValue());
             dialog.dispose();
         });

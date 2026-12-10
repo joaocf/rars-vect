@@ -317,10 +317,12 @@ public class Test {
     public static void checkInstructionTrace() {
         boolean prevEnabled = Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_ENABLED);
         boolean prevMemOnly = Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_MEMORY_ONLY);
+        boolean prevCombined = Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_ID_COMBINED);
         int prevMax = Globals.getSettings().getTraceMaxLines();
         try {
             Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_ENABLED, true);
             Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_MEMORY_ONLY, false);
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_ID_COMBINED, false);
             Globals.getSettings().setTraceMaxLines(3);
             Options opt = new Options();
             opt.startAtMain = true;
@@ -344,11 +346,24 @@ public class Test {
             if (trace.getEntryCount() != 2 || !memText.contains("READ") || !memText.contains("WRITE")) {
                 System.out.println("Error in checkInstructionTrace (memory-only): count=" + trace.getEntryCount() + "\n" + memText);
             }
+
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_MEMORY_ONLY, false);
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_ID_COMBINED, true);
+            trace.clear();
+            p.assembleString(".data\nx: .word 7\n.text\nmain: la t0, x\n lw t1, 0(t0)\n sw t1, 0(t0)\n li a7, 93\n li a0, 42\n ecall");
+            p.setup(null, "");
+            p.simulate();
+            String idText = trace.getTraceText();
+            if (!idText.contains("# SRC 0x00400000") || !idText.contains("FETCH  addr=0x00400000  len=4")
+                    || !idText.contains("READ ") || !idText.contains("WRITE")) {
+                System.out.println("Error in checkInstructionTrace (combined I+D):\n" + idText);
+            }
         } catch (Exception e) {
             System.out.println("Unexpected error in checkInstructionTrace: " + e);
         } finally {
             Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_ENABLED, prevEnabled);
             Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_MEMORY_ONLY, prevMemOnly);
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.TRACE_ID_COMBINED, prevCombined);
             Globals.getSettings().setTraceMaxLines(prevMax);
             rars.simulator.InstructionTrace.getInstance().clear();
         }

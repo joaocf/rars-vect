@@ -485,14 +485,18 @@ public class Simulator extends Observable {
                         }
                         // THIS IS WHERE THE INSTRUCTION EXECUTION IS ACTUALLY SIMULATED!
                         boolean traceEnabled = Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_ENABLED);
-                        boolean traceMemOnly = traceEnabled && Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_MEMORY_ONLY);
-                        InstructionTrace.getInstance().setActive(traceMemOnly);
+                        boolean traceCombined = traceEnabled && Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_ID_COMBINED);
+                        boolean traceMemOnly = traceEnabled && !traceCombined && Globals.getSettings().getBooleanSetting(Settings.Bool.TRACE_MEMORY_ONLY);
+                        if (traceCombined) {
+                            InstructionTrace.getInstance().recordFetch(pc, statement);
+                        }
+                        InstructionTrace.getInstance().setActive(traceMemOnly || traceCombined);
                         try {
                             instruction.simulate(statement);
                         } finally {
                             InstructionTrace.getInstance().setActive(false);
                         }
-                        if (traceEnabled && !traceMemOnly) {
+                        if (traceEnabled && !traceMemOnly && !traceCombined) {
                             InstructionTrace.getInstance().record(pc, statement);
                         }
 

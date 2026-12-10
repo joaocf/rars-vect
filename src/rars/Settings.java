@@ -170,7 +170,11 @@ public class Settings extends Observable {
         /**
          * Flag to log only memory accesses in the execution trace.
          */
-        TRACE_MEMORY_ONLY("TraceMemoryOnly", false);
+        TRACE_MEMORY_ONLY("TraceMemoryOnly", false),
+        /**
+         * Flag to log both instruction fetches (FETCH) and data accesses (READ/WRITE) with # SRC mapping.
+         */
+        TRACE_ID_COMBINED("TraceIdCombined", false);
 
         // TODO: add option for turning off user trap handling and interrupts
         private String name;

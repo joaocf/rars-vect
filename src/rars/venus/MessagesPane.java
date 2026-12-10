@@ -198,11 +198,32 @@ public class MessagesPane extends JTabbedPane {
             java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(trace.getText());
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
         });
+        JButton traceSaveBtn = new JButton("Save...");
+        traceSaveBtn.setToolTipText("Save execution trace to a file (for cache-sim)");
+        traceSaveBtn.addActionListener(e -> {
+            String dir = Globals.getGui() != null ? Globals.getGui().getEditor().getCurrentSaveDirectory() : System.getProperty("user.dir");
+            JFileChooser chooser = new JFileChooser(dir);
+            chooser.setDialogTitle("Save Execution Trace");
+            chooser.setSelectedFile(new java.io.File(dir, "trace.trace"));
+            if (chooser.showSaveDialog(Globals.getGui()) == JFileChooser.APPROVE_OPTION) {
+                java.io.File target = chooser.getSelectedFile();
+                try (java.io.PrintWriter pw = new java.io.PrintWriter(target, java.nio.charset.StandardCharsets.UTF_8)) {
+                    pw.print(rars.simulator.InstructionTrace.getInstance().getTraceText());
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(Globals.getGui(),
+                            "Failed to save trace:\n" + ex.getMessage(),
+                            "Save Execution Trace",
+                            JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        });
         Box traceBtns = Box.createVerticalBox();
         traceBtns.add(Box.createVerticalGlue());
         traceBtns.add(traceClearBtn);
         traceBtns.add(Box.createVerticalStrut(4));
         traceBtns.add(traceCopyBtn);
+        traceBtns.add(Box.createVerticalStrut(4));
+        traceBtns.add(traceSaveBtn);
         traceBtns.add(Box.createVerticalGlue());
         JPanel traceLeft = new JPanel(new BorderLayout());
         traceLeft.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
