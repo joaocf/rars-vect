@@ -1,0 +1,338 @@
+package rars.simulator;
+
+import rars.Globals;
+import rars.riscv.hardware.AddressErrorException;
+import rars.riscv.hardware.ControlAndStatusRegisterFile;
+import rars.riscv.hardware.FloatingPointRegisterFile;
+import rars.riscv.hardware.Memory;
+import rars.riscv.hardware.Register;
+import rars.riscv.hardware.RegisterFile;
+import rars.util.Binary;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Represents a conditional breakpoint with an optional boolean expression
+ * on registers/memory and a hit count threshold N (break on every N-th matching hit).
+ */
+public final class BreakpointCondition {
+    private final String expression;
+    private final int hitCount;
+    private int currentHits = 0;
+    private final ExprNode compiled;
+
+    public BreakpointCondition(String expression, int hitCount) {
+        if (hitCount < 1) {
+            throw new IllegalArgumentException("Hit count N must be >= 1");
+        }
+        this.expression = expression == null ? "" : expression.trim();
+        this.hitCount = hitCount;
+        this.compiled = this.expression.isEmpty() ? null : parseOr(this.expression);
+    }
+
+    public String getExpression() {
+        return expression;
+    }
+
+    public int getHitCount() {
+        return hitCount;
+    }
+
+    public int getCurrentHits() {
+        return currentHits;
+    }
+
+    public void resetHits() {
+        currentHits = 0;
+    }
+
+    public boolean isTrivial() {
+        return expression.isEmpty() && hitCount == 1;
+    }
+
+    /**
+     * Evaluates condition (if any) and hit count; returns true when execution should break.
+     */
+    public boolean shouldBreak() {
+        if (compiled != null && !compiled.eval()) {
+            return false;
+        }
+        currentHits++;
+        if (currentHits >= hitCount) {
+            currentHits = 0;
+            return true;
+        }
+        return false;
+    }
+
+    public String formatSummary() {
+        StringBuilder sb = new StringBuilder();
+        if (!expression.isEmpty()) {
+            sb.append("Condition: ").append(expression);
+        } else {
+            sb.append("Unconditional");
+        }
+        if (hitCount > 1) {
+            sb.append(" (break after ").append(hitCount).append(" hits, current: ").append(currentHits).append(')');
+        }
+        return sb.toString();
+    }
+
+    // --- Expression AST & Parser ---
+
+    private interface ExprNode {
+        boolean eval();
+    }
+
+    private interface ValNode {
+        int eval() throws AddressErrorException;
+    }
+
+    private static ExprNode parseOr(String s) {
+        List<String> parts = splitTopLevel(s, "||");
+        if (parts.size() == 1) {
+            return parseAnd(parts.get(0));
+        }
+        List<ExprNode> children = new ArrayList<>();
+        for (String p : parts) {
+            children.add(parseAnd(p));
+        }
+        return () -> {
+            for (ExprNode c : children) {
+                if (c.eval()) {
+                    return true;
+                }
+            }
+            return false;
+        };
+    }
+
+    private static ExprNode parseAnd(String s) {
+        List<String> parts = splitTopLevel(s, "&&");
+        if (parts.size() == 1) {
+            return parseComparison(parts.get(0));
+        }
+        List<ExprNode> children = new ArrayList<>();
+        for (String p : parts) {
+            children.add(parseComparison(p));
+        }
+        return () -> {
+            for (ExprNode c : children) {
+                if (!c.eval()) {
+                    return false;
+                }
+            }
+            return true;
+        };
+    }
+
+    private static ExprNode parseComparison(String raw) {
+        String s = stripOuterParens(raw.trim());
+        String[] ops = {"<=u", ">=u", "<u", ">u", "==", "!=", "<=", ">=", "<", ">"};
+        for (String op : ops) {
+            int idx = findTopLevelOp(s, op);
+            if (idx >= 0) {
+                String lhsStr = s.substring(0, idx).trim();
+                String rhsStr = s.substring(idx + op.length()).trim();
+                if (lhsStr.isEmpty() || rhsStr.isEmpty()) {
+                    throw new IllegalArgumentException("Missing operand around '" + op + "' in: " + s);
+                }
+                ValNode lhs = parseValue(lhsStr);
+                ValNode rhs = parseValue(rhsStr);
+                return () -> {
+                    try {
+                        int a = lhs.eval();
+                        int b = rhs.eval();
+                        switch (op) {
+                            case "==": return a == b;
+                            case "!=": return a != b;
+                            case "<":  return a < b;
+                            case "<=": return a <= b;
+                            case ">":  return a > b;
+                            case ">=": return a >= b;
+                            case "<u": return Integer.compareUnsigned(a, b) < 0;
+                            case "<=u": return Integer.compareUnsigned(a, b) <= 0;
+                            case ">u": return Integer.compareUnsigned(a, b) > 0;
+                            case ">=u": return Integer.compareUnsigned(a, b) >= 0;
+                            default: return false;
+                        }
+                    } catch (AddressErrorException aee) {
+                        return false;
+                    }
+                };
+            }
+        }
+        throw new IllegalArgumentException("Expected comparison operator (==, !=, <, <=, >, >=) in: " + s);
+    }
+
+    private static ValNode parseValue(String raw) {
+        String s = stripOuterParens(raw.trim());
+        if (s.isEmpty()) {
+            throw new IllegalArgumentException("Empty value expression");
+        }
+
+        // Memory dereference: mem[expr], mem8[expr], mem8u[expr], mem16[expr], mem16u[expr], mem32[expr], *(expr)
+        String lower = s.toLowerCase();
+        if (lower.startsWith("*(") && s.endsWith(")")) {
+            ValNode addrNode = parseAddrExpr(s.substring(2, s.length() - 1));
+            return () -> Globals.memory.getWordNoNotify(addrNode.eval());
+        }
+        if (lower.startsWith("mem")) {
+            int lb = s.indexOf('[');
+            int rb = s.lastIndexOf(']');
+            if (lb > 0 && rb == s.length() - 1) {
+                String prefix = lower.substring(3, lb).trim();
+                ValNode addrNode = parseAddrExpr(s.substring(lb + 1, rb));
+                switch (prefix) {
+                    case "":
+                    case "32":
+                        return () -> Globals.memory.getWordNoNotify(addrNode.eval());
+                    case "8":
+                        return () -> {
+                            int a = addrNode.eval();
+                            return (byte) ((Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFF);
+                        };
+                    case "8u":
+                        return () -> {
+                            int a = addrNode.eval();
+                            return (Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFF;
+                        };
+                    case "16":
+                        return () -> {
+                            int a = addrNode.eval();
+                            if ((a & 3) <= 2) {
+                                return (short) ((Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFFFF);
+                            }
+                            return (short) Globals.memory.getHalf(a);
+                        };
+                    case "16u":
+                        return () -> {
+                            int a = addrNode.eval();
+                            if ((a & 3) <= 2) {
+                                return (Globals.memory.getWordNoNotify(a & ~3) >>> ((a & 3) * 8)) & 0xFFFF;
+                            }
+                            return Globals.memory.getHalf(a) & 0xFFFF;
+                        };
+                    default:
+                        throw new IllegalArgumentException("Unknown memory width 'mem" + prefix + "'");
+                }
+            }
+        }
+
+        // Address / arithmetic expression (literal, register, or reg +/- offset)
+        return parseAddrExpr(s);
+    }
+
+    private static ValNode parseAddrExpr(String raw) {
+        String s = stripOuterParens(raw.trim());
+        if (s.isEmpty()) {
+            throw new IllegalArgumentException("Empty address/value expression");
+        }
+        int plus = findTopLevelAddSub(s, '+');
+        if (plus > 0) {
+            ValNode left = parseAddrExpr(s.substring(0, plus));
+            ValNode right = parseAddrExpr(s.substring(plus + 1));
+            return () -> left.eval() + right.eval();
+        }
+        int minus = findTopLevelAddSub(s, '-');
+        if (minus > 0) {
+            ValNode left = parseAddrExpr(s.substring(0, minus));
+            ValNode right = parseAddrExpr(s.substring(minus + 1));
+            return () -> left.eval() - right.eval();
+        }
+        return parseAtom(s);
+    }
+
+    private static ValNode parseAtom(String s) {
+        // Numeric literal
+        try {
+            final int lit = Binary.stringToInt(s);
+            return () -> lit;
+        } catch (NumberFormatException ignored) {
+        }
+
+        // Register (with optional $)
+        String name = s.startsWith("$") ? s.substring(1) : s;
+        String lower = name.toLowerCase();
+        if ("pc".equals(lower)) {
+            return RegisterFile::getProgramCounter;
+        }
+        Register gpr = RegisterFile.getRegister(lower);
+        if (gpr != null) {
+            return () -> (int) gpr.getValueNoNotify();
+        }
+        Register csr = ControlAndStatusRegisterFile.getRegister(lower);
+        if (csr != null) {
+            return () -> (int) csr.getValueNoNotify();
+        }
+        Register fpr = FloatingPointRegisterFile.getRegister(lower);
+        if (fpr != null) {
+            return () -> (int) fpr.getValueNoNotify();
+        }
+        throw new IllegalArgumentException("Unknown register or invalid literal: '" + s + "'");
+    }
+
+    private static String stripOuterParens(String s) {
+        while (s.startsWith("(") && s.endsWith(")")) {
+            int depth = 0;
+            boolean wrapsAll = true;
+            for (int i = 0; i < s.length(); i++) {
+                char c = s.charAt(i);
+                if (c == '(' || c == '[') depth++;
+                else if (c == ')' || c == ']') depth--;
+                if (depth == 0 && i < s.length() - 1) {
+                    wrapsAll = false;
+                    break;
+                }
+            }
+            if (!wrapsAll) break;
+            s = s.substring(1, s.length() - 1).trim();
+        }
+        return s;
+    }
+
+    private static List<String> splitTopLevel(String s, String sep) {
+        List<String> out = new ArrayList<>();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i <= s.length() - sep.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '(' || c == '[') depth++;
+            else if (c == ')' || c == ']') depth--;
+            if (depth == 0 && s.startsWith(sep, i)) {
+                out.add(s.substring(start, i));
+                i += sep.length() - 1;
+                start = i + 1;
+            }
+        }
+        out.add(s.substring(start));
+        return out;
+    }
+
+    private static int findTopLevelOp(String s, String op) {
+        int depth = 0;
+        for (int i = 0; i <= s.length() - op.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '(' || c == '[') depth++;
+            else if (c == ')' || c == ']') depth--;
+            if (depth == 0 && s.startsWith(op, i)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int findTopLevelAddSub(String s, char op) {
+        int depth = 0;
+        for (int i = s.length() - 1; i > 0; i--) {
+            char c = s.charAt(i);
+            if (c == ')' || c == ']') depth++;
+            else if (c == '(' || c == '[') depth--;
+            if (depth == 0 && c == op) {
+                return i;
+            }
+        }
+        return -1;
+    }
+}

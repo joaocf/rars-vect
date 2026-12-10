@@ -104,6 +104,8 @@ public class RunGoAction extends GuiAction {
                 Simulator.getInstance().addObserver(stopListener);
 
                 int[] breakPoints = executePane.getTextSegmentWindow().getSortedBreakPointsArray();
+                Simulator.getInstance().setBreakpointConditions(
+                        executePane.getTextSegmentWindow().getBreakpointConditions());
                 Globals.program.startSimulation(maxSteps, breakPoints);
             } else {
                 // This should never occur because at termination the Go and Step buttons are disabled.

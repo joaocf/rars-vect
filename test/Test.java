@@ -76,6 +76,80 @@ public class Test {
         checkTextAccessError();
         checkInstructionTrace();
         checkPackedSimd();
+        checkConditionalBreakpoints();
+    }
+
+    public static void checkConditionalBreakpoints() {
+        boolean prevRv64 = Globals.getSettings().getBooleanSetting(Settings.Bool.RV64_ENABLED);
+        try {
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.RV64_ENABLED, false);
+            InstructionSet.rv64 = false;
+            Globals.instructionSet.populate();
+
+            Options opt = new Options();
+            opt.startAtMain = true;
+            opt.maxSteps = 500;
+            Program p = new Program(opt);
+
+            // Loop incrementing t0 from 0 to 5, storing 42 at mem[arr + 4] on t0 == 3
+            String src = String.join("\n",
+                ".data",
+                "arr: .word 0x0000AB00, 0",
+                ".text",
+                ".globl main, loop, skip_store",
+                "main:",
+                "    li t0, 0",
+                "    li t2, 5",
+                "    la a0, arr",
+                "loop:",
+                "    addi t0, t0, 1",
+                "    li t3, 3",
+                "    bne t0, t3, skip_store",
+                "    li t4, 42",
+                "    sw t4, 4(a0)",
+                "skip_store:",
+                "    blt t0, t2, loop",
+                "    li a7, 93",
+                "    li a0, 0",
+                "    ecall"
+            );
+
+            // 1. Hit-count N = 3 at 'loop'
+            p.assembleString(src);
+            p.setup(null, "");
+            int loopAddr = Globals.symbolTable.getAddressLocalOrGlobal("loop");
+            java.util.Map<Integer, rars.simulator.BreakpointCondition> conds = new java.util.HashMap<>();
+            conds.put(loopAddr, new rars.simulator.BreakpointCondition("", 3));
+            Simulator.getInstance().setBreakpointConditions(conds);
+            Simulator.Reason r1 = p.simulate(new int[]{loopAddr});
+            if (r1 != Simulator.Reason.BREAKPOINT || p.getRegisterValue("t0") != 2) {
+                System.out.println("Conditional breakpoint hit-count test failed: reason=" + r1
+                        + " t0=" + p.getRegisterValue("t0"));
+                System.exit(1);
+            }
+
+            // 2. Register + Memory condition: mem[a0 + 4] == 42 && mem8u[a0 + 1] == 0xAB, hitCount = 1
+            p.assembleString(src);
+            p.setup(null, "");
+            int skipStoreAddr = Globals.symbolTable.getAddressLocalOrGlobal("skip_store");
+            conds.clear();
+            conds.put(skipStoreAddr, new rars.simulator.BreakpointCondition("mem[a0+4] == 42 && mem8u[a0+1] == 0xAB && t0 >= 3", 1));
+            Simulator.getInstance().setBreakpointConditions(conds);
+            Simulator.Reason r2 = p.simulate(new int[]{skipStoreAddr});
+            if (r2 != Simulator.Reason.BREAKPOINT || p.getRegisterValue("t0") != 3) {
+                System.out.println("Conditional breakpoint memory/reg test failed: reason=" + r2
+                        + " t0=" + p.getRegisterValue("t0"));
+                System.exit(1);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.exit(1);
+        } finally {
+            Simulator.getInstance().setBreakpointConditions(null);
+            Globals.getSettings().setBooleanSettingNonPersistent(Settings.Bool.RV64_ENABLED, prevRv64);
+            InstructionSet.rv64 = prevRv64;
+            Globals.instructionSet.populate();
+        }
     }
 
     public static void checkPackedSimd() {

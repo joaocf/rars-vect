@@ -4,6 +4,7 @@ import rars.Globals;
 import rars.ProgramStatement;
 import rars.Settings;
 import rars.riscv.hardware.*;
+import rars.simulator.BreakpointCondition;
 import rars.simulator.Simulator;
 import rars.simulator.SimulatorNotice;
 
@@ -75,6 +76,7 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
     private boolean breakpointsEnabled;  // Added 31 Dec 2009
     private int highlightAddress;
     private TableModelListener tableModelListener;
+    private final Map<Integer, BreakpointCondition> breakpointConditions = new HashMap<>();
 
     private static String[] columnNames = {"Bkpt", "Address", "Code", "Basic", "Source"};
     private static final int BREAK_COLUMN = 0;
@@ -111,6 +113,7 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
      * Should convert the lines of code over to the table rows and columns.
      **/
     public void setupTable() {
+        breakpointConditions.clear();
         int addressBase = Globals.getGui().getMainPane().getExecutePane().getAddressDisplayBase();
         codeHighlighting = true;
         breakpointsEnabled = true;
@@ -165,7 +168,25 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
         // Allow row selection for copying assembled code
         table.setRowSelectionAllowed(true);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        rars.venus.util.TableCopyHelper.install(table, BREAK_COLUMN);
+        rars.venus.util.TableCopyHelper.install(table, BREAK_COLUMN, true, (popup, point) -> {
+            int viewRow = table.rowAtPoint(point);
+            if (viewRow >= 0 && viewRow < table.getRowCount()) {
+                int modelRow = table.convertRowIndexToModel(viewRow);
+                int addr = intAddresses[modelRow];
+                popup.addSeparator();
+                JMenuItem condItem = new JMenuItem("Conditional Breakpoint...");
+                condItem.addActionListener(e -> showConditionalBreakpointDialog(modelRow));
+                popup.add(condItem);
+                if (breakpointConditions.containsKey(addr)) {
+                    JMenuItem clearCondItem = new JMenuItem("Clear Breakpoint Condition");
+                    clearCondItem.addActionListener(e -> {
+                        breakpointConditions.remove(addr);
+                        table.repaint();
+                    });
+                    popup.add(clearCondItem);
+                }
+            }
+        });
 
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         table.getTableHeader().setResizingAllowed(true);
@@ -459,7 +480,71 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
      * Clears all breakpoints that have been set since last assemble, and
      * updates the display of the breakpoint column.
      */
+    public Map<Integer, BreakpointCondition> getBreakpointConditions() {
+        return new HashMap<>(breakpointConditions);
+    }
+
+    private void showConditionalBreakpointDialog(int modelRow) {
+        int addr = intAddresses[modelRow];
+        BreakpointCondition existing = breakpointConditions.get(addr);
+        JTextField condField = new JTextField(existing != null ? existing.getExpression() : "", 28);
+        condField.setToolTipText("Optional condition on registers/memory, e.g.: t0 == 5, mem[sp+4] != 0, a0 > 0 && mem8u[t1] == 0xff");
+        JSpinner hitSpinner = new JSpinner(new SpinnerNumberModel(
+                existing != null ? existing.getHitCount() : 1, 1, 1_000_000, 1));
+
+        JPanel panel = new JPanel(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(4, 4, 4, 4);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        gbc.gridx = 0; gbc.gridy = 0;
+        panel.add(new JLabel("Address:"), gbc);
+        gbc.gridx = 1;
+        panel.add(new JLabel(rars.util.Binary.intToHexString(addr)), gbc);
+
+        gbc.gridx = 0; gbc.gridy = 1;
+        panel.add(new JLabel("Condition (optional):"), gbc);
+        gbc.gridx = 1; gbc.fill = GridBagConstraints.HORIZONTAL;
+        panel.add(condField, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 2; gbc.fill = GridBagConstraints.NONE;
+        panel.add(new JLabel("Break after N hits:"), gbc);
+        gbc.gridx = 1;
+        panel.add(hitSpinner, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 3; gbc.gridwidth = 2;
+        JLabel hint = new JLabel("<html><i>Examples: t0 == 10, mem[0x10010000] != 0, mem8u[a0+4] &gt;= 0x20 &amp;&amp; s0 &lt; 5</i></html>");
+        panel.add(hint, gbc);
+
+        while (true) {
+            int res = JOptionPane.showConfirmDialog(Globals.getGui(), panel,
+                    "Conditional Breakpoint", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (res != JOptionPane.OK_OPTION) {
+                return;
+            }
+            try {
+                String expr = condField.getText().trim();
+                int hits = ((Number) hitSpinner.getValue()).intValue();
+                BreakpointCondition cond = new BreakpointCondition(expr, hits);
+                if (cond.isTrivial()) {
+                    breakpointConditions.remove(addr);
+                } else {
+                    breakpointConditions.put(addr, cond);
+                }
+                tableModel.setValueAt(Boolean.TRUE, modelRow, BREAK_COLUMN);
+                table.repaint();
+                return;
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(Globals.getGui(),
+                        "Invalid condition:\n" + ex.getMessage(),
+                        "Conditional Breakpoint Error",
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
     public void clearAllBreakpoints() {
+        breakpointConditions.clear();
         for (int i = 0; i < tableModel.getRowCount(); i++) {
             if ((Boolean) data[i][BREAK_COLUMN]) {
                 // must use this method to assure display updated and listener notified
@@ -725,6 +810,9 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
         @Override
         public void setValueAt(Object value, int row, int col) {
             if (col != CODE_COLUMN) {
+                if (col == BREAK_COLUMN && Boolean.FALSE.equals(value) && row >= 0 && row < intAddresses.length) {
+                    breakpointConditions.remove(intAddresses[row]);
+                }
                 data[row][col] = value;
                 fireTableCellUpdated(row, col);
                 return;
@@ -936,7 +1024,17 @@ public class TextSegmentWindow extends JInternalFrame implements Observer {
                     setBackground(table.getSelectionBackground());
                 } else {
                     setForeground(table.getForeground());
-                    setBackground(table.getBackground());
+                    int modelRow = table.convertRowIndexToModel(row);
+                    BreakpointCondition cond = (Boolean.TRUE.equals(value) && modelRow >= 0 && modelRow < intAddresses.length)
+                            ? breakpointConditions.get(intAddresses[modelRow])
+                            : null;
+                    if (cond != null) {
+                        setBackground(new Color(255, 240, 180));
+                        setToolTipText(cond.formatSummary());
+                    } else {
+                        setBackground(table.getBackground());
+                        setToolTipText(null);
+                    }
                 }
 
                 setEnabled(table.isEnabled() && breakpointsEnabled);

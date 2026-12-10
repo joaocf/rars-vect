@@ -171,6 +171,10 @@ public class Program {
      * @throws SimulationException thrown if there is an uncaught interrupt. The program cannot be simulated further.
      */
     public Simulator.Reason simulate() throws SimulationException {
+        return simulate(null);
+    }
+
+    public Simulator.Reason simulate(int[] breakPoints) throws SimulationException {
         Simulator.Reason ret = null;
         SimulationException e = null;
 
@@ -181,7 +185,9 @@ public class Program {
         Memory tmpMem = Memory.swapInstance(simulation);
 
         try {
-            ret = code.simulate(set.maxSteps);
+            ret = (breakPoints == null)
+                    ? code.simulate(set.maxSteps)
+                    : rars.simulator.Simulator.getInstance().simulate(RegisterFile.getProgramCounter(), set.maxSteps, breakPoints);
         }catch(SimulationException se){
             e = se;
         }

@@ -11,6 +11,9 @@ import rars.venus.run.RunSpeedPanel;
 import javax.swing.*;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import rars.util.Observable;
 
 	/*
@@ -87,6 +90,21 @@ public class Simulator extends Observable {
         if (Globals.getGui() != null) {
             interactiveGUIUpdater = new UpdateGUI();
         }
+    }
+
+    private volatile Map<Integer, BreakpointCondition> breakpointConditions = Collections.emptyMap();
+
+    public void setBreakpointConditions(Map<Integer, BreakpointCondition> conditions) {
+        if (conditions == null || conditions.isEmpty()) {
+            this.breakpointConditions = Collections.emptyMap();
+        } else {
+            this.breakpointConditions = new HashMap<>(conditions);
+        }
+    }
+
+    private boolean shouldBreakAt(int pc) {
+        BreakpointCondition cond = breakpointConditions.get(pc);
+        return cond == null || cond.shouldBreak();
     }
 
     /**
@@ -547,8 +565,9 @@ public class Simulator extends Observable {
                 ControlAndStatusRegisterFile.updateRegisterBackdoor("time",time);
 
                 //     Return if we've reached a breakpoint.
-                if (ebreak || (breakPoints != null) &&
-                        (Arrays.binarySearch(breakPoints, RegisterFile.getProgramCounter()) >= 0)) {
+                if (ebreak || (breakPoints != null)
+                        && (Arrays.binarySearch(breakPoints, RegisterFile.getProgramCounter()) >= 0)
+                        && shouldBreakAt(RegisterFile.getProgramCounter())) {
                     stopExecution(false, Reason.BREAKPOINT);
                     return;
                 }
